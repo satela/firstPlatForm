@@ -41,6 +41,12 @@ package script.order
 			
 			uiSkin = this.owner as CbcPreViewPanelUI; 
 			
+			uiSkin.yingxingBtn.selected = true;
+			uiSkin.yingxingBtn.on(Event.CLICK,this,initCbcDiv,[0]);
+			uiSkin.cbcBtn.on(Event.CLICK,this,initCbcDiv,[1]);
+
+			uiSkin.yingxingBtn.selected = true;
+
 			uiSkin.waittingPanel.visible = false;
 			
 			uiSkin.imgList.itemRender = AICutImageCell;
@@ -76,7 +82,7 @@ package script.order
 			EventCenter.instance.on(EventCenter.BROWER_WINDOW_RESIZE,this,onResizeBrower);
 			onResizeBrower();
 			EventCenter.instance.on(EventCenter.UPDATE_RELATED_PIC,this,updateCbcEffect);
-			initCbcDiv();
+			initCbcDiv(0);
 			
 			
 
@@ -129,20 +135,28 @@ package script.order
 
 			uiSkin.imgList.refresh();
 		}
-		public function initCbcDiv():void
+		public function initCbcDiv(type:int):void
 		{
+			
+			uiSkin.yingxingBtn.selected = type == 0;
+			uiSkin.cbcBtn.selected = type == 1;
 			
 			Browser.window.showCbc(true);
 			var piclist:Array = param as Array;
 			var ids:Array = ["frontImg","maskImg","backImg"];
 			for(var i:int=0;i<3;i++)
 			{
+				
 				if(piclist[i] != null && piclist[i] != "" && piclist[i] != "0")
 				{
-					Browser.window.readLocalImg(HttpRequestUtil.biggerPicUrl + piclist[i] + ".jpg",ids[i],i==1);
+					if((i==1 && type == 1) || i != 1)
+						Browser.window.readLocalImg(HttpRequestUtil.biggerPicUrl + piclist[i] + ".jpg",ids[i],i==1);
 					
 				}
 			}
+			if(type == 1)
+				return;
+			
 			if(piclist[3] != null && piclist[3] != "" && piclist[3] != "0")
 			{
 				Browser.window.setMaskImg(HttpRequestUtil.biggerPicUrl + piclist[3] + ".jpg");

@@ -197,7 +197,11 @@ package script.picUpload
 			//clientParam.bucket = "original-image";
 			var json = Laya.loader.getRes("config.json?" + Userdata.instance.configVersion);
 			
-			clientParam.endpoint = "oss-cn-hangzhou.aliyuncs.com";			
+			var arr:Array = json["originPicPicUrl"].split(".") as Array;
+			arr.splice(0,1);
+			var endpoint = arr.join(".");
+			
+			clientParam.endpoint = endpoint;//"oss-cn-hangzhou.aliyuncs.com";			
 			clientParam.bucket = json["bucket"];
 			
 			trace("oss:" + typeof(Browser.window.OSS));

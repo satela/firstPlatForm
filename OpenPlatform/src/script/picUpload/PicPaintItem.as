@@ -49,7 +49,7 @@ package script.picUpload
 			
 			this.warningimg.visible = false;
 			
-			if(picInfo.picType == 0 || !UtilTool.checkFileIsImg(picInfo))
+			if(picInfo.picType == 0 || !UtilTool.checkFileIsImg(picInfo) && picInfo.picClass.toLocaleLowerCase() != "plt")
 			{
 				this.img.skin = "upload1/fold.png";
 				this.filename.text = picInfo.directName;
@@ -59,6 +59,22 @@ package script.picUpload
 				this.img.x = 126;
 				this.img.width = 156;
 				this.img.height = 156;
+			}
+			else if(picInfo.picClass.toLocaleLowerCase() == "plt")
+			{
+				this.img.skin = "bigImg/face.png";
+				this.filename.text = picInfo.directName;
+				this.fileinfo.visible = false;
+				
+				
+				this.img.width = 156;
+				this.img.height = 156;
+				
+				
+				this.img.x = 126;				
+				
+				
+				
 			}
 			else
 			{
@@ -233,7 +249,27 @@ package script.picUpload
 			if(this.picInfo.picType == 1 && this.picInfo.picClass.toLocaleUpperCase() == "PNG")
 				return;
 			
-			
+			else if(this.picInfo.picClass.toLocaleLowerCase() == "plt")
+			{
+				if(!DirectoryFileModel.instance.haselectPic.hasOwnProperty(picInfo.fid))
+				{
+					this.sel.visible = true;
+					this.sel.selected = true;
+				}
+				else
+				{
+					this.sel.visible = false;
+					this.sel.selected = false;
+				}
+				
+				var datainfo:Array = [];
+				datainfo.push(picInfo);
+				datainfo.push(this.img);
+				datainfo.push(this);
+				
+				EventCenter.instance.event(EventCenter.SELECT_PIC_ORDER,[datainfo]);
+				return;
+			}
 			if(this.picInfo.picType == 1  && this.picInfo.picPhysicWidth > 0)
 			{
 				if(UtilTool.isUnNormalPic(picInfo))

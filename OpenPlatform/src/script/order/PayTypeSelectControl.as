@@ -1,7 +1,7 @@
 package script.order
 {
 	import eventUtil.EventCenter;
-		
+	
 	import laya.components.Script;
 	import laya.events.Event;
 	import laya.utils.Browser;
@@ -174,7 +174,7 @@ package script.order
 			if(param.orderid != null)
 				var ordrid:String = (param.orderid as Array).join(",");
 
-			if(uiSkin.paytype.selectedIndex == 0)
+			if(uiSkin.paytype.selectedIndex == 0 || uiSkin.paytype.selectedIndex == 1)
 			{
 				if(Userdata.instance.accountType == Constast.ACCOUNT_EMPLOYEE && Userdata.instance.privilege.indexOf(Constast.PAY_ORDER_ONLINE) < 0 || Userdata.instance.isHidePrice())
 				{
@@ -183,7 +183,11 @@ package script.order
 				}
 				if(param.orderid != null)
 				{
-					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.chargeRequest,this,getOnlinePayUrlBack,JSON.stringify(param.orderid) ,"post");
+					var postdata:Object = {};
+					postdata.orderSnList = param.orderid;
+					postdata.type = uiSkin.paytype.selectedIndex == 0?1:2;
+					
+					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.chargeRequest,this,getOnlinePayUrlBack,JSON.stringify(postdata) ,"post");
 
 					//Browser.window.open(HttpRequestUtil.httpUrl + HttpRequestUtil.chargeRequest + "amount=0&orderid=" + param.orderid,null,null,true);
 
@@ -211,13 +215,13 @@ package script.order
 					return;
 				}
 				
-				if(uiSkin.paytype.selectedIndex == 1 && Userdata.instance.money < param.amount)
+				if(uiSkin.paytype.selectedIndex == 2 && Userdata.instance.money < param.amount)
 				{
 					ViewManager.showAlert("账户余额不足");
 					return;
 				}
 				
-				if(uiSkin.paytype.selectedIndex == 2 && Userdata.instance.factoryMoney < param.amount)
+				if(uiSkin.paytype.selectedIndex == 3 && Userdata.instance.factoryMoney < param.amount)
 				{
 					ViewManager.showAlert("代充余额不足");
 					return;
@@ -229,7 +233,7 @@ package script.order
 					return;
 				}
 				
-				var paykind:int = uiSkin.paytype.selectedIndex - 1;
+				var paykind:int = uiSkin.paytype.selectedIndex - 2;
 				if(param.orderid != null)
 					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.payOrderByMoney,this,payMoneyBack,JSON.stringify({"orderSn":param.orderid ,"kind":paykind.toString()}) ,"post");
 				else if(param.size != null)

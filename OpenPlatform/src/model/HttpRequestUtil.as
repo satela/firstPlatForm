@@ -34,7 +34,8 @@ package model
 		public static const getDirectoryList:String = "fs/list?";//"dir/list?";
 		//public static const uploadPic:String = "file/add";
 		public static const deletePic:String = "fs/file/delete?";
-		
+		public static const updateDirectory:String = "fs/dir/update?";//"dir/update?";
+
 		
 		public static const getChangePwdCode:String = "account/getcode?";
 		public static const changePwdReqUrl:String = "sys/updatePassword?";
@@ -306,6 +307,9 @@ package model
 		public static const getDeaultDeliveryList:String = "business/getDeliveryType?"//clientCode=CL10600&addrId=360423?webCode=xxx?";//=SPSC00100&addr_id=330700";//获取配送列表
 
 		public static var getOrderDetailById:String =  "sys/shareOrder?" ;//获取订单详情
+
+		
+		public static var managerServerUrl:String =  "http://47.111.13.238:8100/" ;//	"http://47.111.13.238:8100/"; //"http://dhs3iy.natappfree.cc/";//
 
 		
 		public static function get instance():HttpRequestUtil

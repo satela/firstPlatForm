@@ -41,6 +41,9 @@ package script.usercenter
 		private var httpUrl:String;
 		private var customer:CustomVo;
 		private var deliveryList:Array;
+		
+		private var outOrderNo:String;
+		private var dirId:String;
 		public function AddressEditControl()
 		{
 			super();
@@ -52,6 +55,8 @@ package script.usercenter
 			
 			httpUrl = param.url;
 			customer = param.customer;
+			outOrderNo = param.outOrderNo;
+			dirId = param.dirId;
 			
 			if( param.address != null)
 			{
@@ -138,6 +143,10 @@ package script.usercenter
 				
 				
 			}
+			
+			uiSkin.defaulDeliveryType.labels = "";
+			
+			
 			uiSkin.on(Event.CLICK,this,hideAddressPanel);
 			
 			this.uiSkin.btnok.on(Event.CLICK,this,onSubmitAdd);
@@ -169,6 +178,13 @@ package script.usercenter
 			else
 				uiSkin.deliveryBox.visible = false;
 
+			if(outOrderNo != null)
+			{
+				uiSkin.deliveryBox.visible = false;
+				uiSkin.outOrderNoInput.text = outOrderNo;
+				
+			}
+			uiSkin.outOrderNo.visible = outOrderNo != null;
 			
 		}
 		
@@ -178,7 +194,7 @@ package script.usercenter
 			//	return;
 			
 			uiSkin.dragImg.startDrag();//new Rectangle(0,0,Browser.width,Browser.height));
-			e.stopPropagation();
+			//e.stopPropagation();
 		}
 		private function stopDragPanel():void
 		{
@@ -571,6 +587,18 @@ package script.usercenter
 //				"&addr=" + uiSkin.input_address.text + "&zoneName=" + fullcityname;
 			if(isAddOrEdit == false)
 				requestStr.id=  address.id;
+			
+			if(dirId != null)
+			{
+				requestStr.dirId = dirId;
+				if(uiSkin.outOrderNoInput.text == "")
+				{
+					ViewManager.showAlert("请输入外部订单号");
+					return;
+				}
+				requestStr.outOrderNo = uiSkin.outOrderNoInput.text;
+				
+			}
 			if(isAddOrEdit)
 				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + httpUrl,this,addAddressback,JSON.stringify(requestStr),"post");
 			else
@@ -588,11 +616,28 @@ package script.usercenter
 				if(customer == null)
 				{
 					if(isAddOrEdit)
+					{
+						if(dirId != null)
+						{
+							result.data.id = result.data.expressId;
+						}
 						Userdata.instance.addNewAddress(result.data);
-					//else
-					//	Userdata.instance.updateAddress(result.data);
+						
+					}
+					else
+					{
+						if(dirId != null)
+						{
+							result.data.id = result.data.expressId;
+							Userdata.instance.updateAddress(result.data);
+						
+						}
+
+					}
 				}
 				EventCenter.instance.event(EventCenter.UPDATE_MYADDRESS_LIST,Userdata.instance.addressList[Userdata.instance.addressList.length - 1]);
+				if(dirId != null)
+					EventCenter.instance.event(EventCenter.UPDATE_FILE_LIST);
 
 				
 				onCloseView();
@@ -602,6 +647,7 @@ package script.usercenter
 		private function onCloseView():void
 		{
 			ViewManager.instance.closeView(ViewManager.VIEW_ADD_NEW_ADDRESS);
+			//uiSkin.defaulDeliveryType.selectedIndex = 0;
 			EventCenter.instance.off(EventCenter.BROWER_WINDOW_RESIZE,this,onResizeBrower);
 			
 		}

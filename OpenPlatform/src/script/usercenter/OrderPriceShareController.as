@@ -40,7 +40,7 @@ package script.usercenter
 			
 			//uiSkin.mainpanel.height = Browser.height;
 			//uiSkin.mainpanel.width = Browser.width;
-			this.uiSkin.height = Browser.clientHeight *1920/Browser.clientWidth;
+			//this.uiSkin.height = Browser.clientHeight *1920/Browser.clientWidth;
 			
 			uiSkin.orderSn.text = param.id;
 			uiSkin.qrCodeImg.skin = param.qrCode;
@@ -53,7 +53,11 @@ package script.usercenter
 			
 			}
 			else
+			{
 				uiSkin.orderbox.itemRender = OrderPriceShareItem;
+			
+				this.uiSkin.height = Browser.clientHeight *1920/Browser.clientWidth;
+			}
 
 			
 			//uiSkin.orderList.vScrollBarSkin = "";
@@ -77,7 +81,6 @@ package script.usercenter
 
 			uiSkin.orderbox.array = [];
 
-			
 			EventCenter.instance.on(EventCenter.BROWER_WINDOW_RESIZE,this,onResizeBrower);
 			
 			var params:Object = {"token":"0da2c261-c89d-4a25-ae27-560027cb77cc","orderId":param.id};
@@ -154,9 +157,15 @@ package script.usercenter
 		
 		private function onResizeBrower():void
 		{
-			//uiSkin.mainpanel.height = Browser.height;
-			//uiSkin.mainpanel.width = Browser.width;
-			this.uiSkin.height = Browser.clientHeight *1920/Browser.clientWidth;
+			if(typeof(Browser.window.orientation) != "undefined")
+			{	
+				
+			}
+			else
+			{
+				
+				this.uiSkin.height = Browser.clientHeight *1920/Browser.clientWidth;
+			}
 			
 		}
 		private function sortProduct(a:Object,b:Object):int

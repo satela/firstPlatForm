@@ -11,7 +11,6 @@ package model.orderModel
 	import model.users.FactoryInfoVo;
 	
 	import script.ViewManager;
-	import script.carving.CarvingOrderItemCell;
 	import script.order.MaterialItem;
 	import script.order.PicOrderItem;
 	
@@ -29,7 +28,6 @@ package model.orderModel
 		}
 		
 		public var curSelectOrderItem:PicOrderItem;
-		public var curSelectCarvingItem:CarvingOrderItemCell;
 		
 		public var selectAddress:AddressVo;//当前选择的收获地址
 		
@@ -249,8 +247,8 @@ package model.orderModel
 							
 							if(list[i].mat_code == attachVo.accessory_code)
 							{
-								if(reslutInfo == null || list[i].unit_procprice > reslutInfo[2])
-									reslutInfo = [list[i].measure_unit,list[i].baseprice,list[i].unit_procprice,list[i].unit_grossmargin];
+								//if(reslutInfo == null || list[i].unit_procprice > reslutInfo[2])
+								reslutInfo = [list[i].measure_unit,list[i].baseprice,list[i].unit_procprice,list[i].unit_grossmargin];
 								break;
 							}
 						}
@@ -400,6 +398,21 @@ package model.orderModel
 			}
 			
 			return 0;
+		}
+		
+		public function getManuFactureInfo(manufacCode:String):FactoryInfoVo
+		{
+			var manuFacList:Array = outPutAddr;
+			if(manuFacList != null)
+			{
+				for(var i:int=0;i < manuFacList.length;i++)
+				{
+					if(manuFacList[i].org_code == manufacCode)
+						return manuFacList[i];
+				}
+			}
+			
+			return null;
 		}
 		
 		public function checkCanSelYixing():Boolean

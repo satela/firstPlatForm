@@ -4,6 +4,7 @@ package model.orderModel
 	import model.Userdata;
 	import model.orderModel.MaterialItemVo;
 	import model.picmanagerModel.PicInfoVo;
+	import model.users.FactoryInfoVo;
 	
 	import script.ViewManager;
 	import script.order.PicOrderItem;
@@ -68,10 +69,20 @@ package model.orderModel
 		public var merchanList:Array = [];
 		
 		public var priority:int = 0; //优先级，由所属输出中心优先级决定
+		
+		public var pricePolicy:int = 1;//1 叠加底价 2 固定底价
+		public var discountPolicy:int = 1; //1 毛利率打折  2 总价打折
+		
 		public function ProductVo(data:Object)
 		{
 			for(var key in data)
 				this[key] = data[key];
+			var factoryVo:FactoryInfoVo = PaintOrderModel.instance.getManuFactureInfo(this.manufacturerCode);
+			if(factoryVo != null)
+			{
+				pricePolicy = factoryVo.pricePolicy;
+				discountPolicy = factoryVo.discountPolicy;
+			}
 			//is_fixedcustomerratio = true;
 		}
 		
@@ -185,7 +196,7 @@ package model.orderModel
 		{
 				
 			//var prices:Number = UtilTool.getProcessPrice(picwidth,picheight,measure_unit,unit_price + additional_unitfee,0);	
-			var prices:Number = UtilTool.getProcessPrice(picwidth,picheight,measureUnit,unitPrice,0);;
+			var prices:Number = UtilTool.getProcessPrice(picwidth,picheight,measureUnit,unitPrice,0,pricePolicy,0);
 				
 					
 			//hasDoublePrint = 1;
@@ -207,9 +218,12 @@ package model.orderModel
 				}
 				
 			}
+			var discount:Number = 1;
 			
-			
-			var discount:Number = this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
+			if(discountPolicy == OrderConstant.DISCOUNT_GROSS_MARGIN)
+			{
+				 discount = this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
+			}
 			if(nodiscount)
 				discount = 1;
 
@@ -218,10 +232,16 @@ package model.orderModel
 				prices +=  allprices[i].processPrice;
 				if(allprices[i].unitGross != "" && allprices[i].unitGross != null)
 				{
-					if(isFixedCustomerRatio)
-						prices +=  allprices[i].unitGross*customerPriceRatio;
+					if(discountPolicy == OrderConstant.DISCOUNT_GROSS_MARGIN)
+					{
+						if(isFixedCustomerRatio)
+							prices +=  allprices[i].unitGross*customerPriceRatio;
+						else
+							prices +=  allprices[i].unitGross* discount*districtPriceRatio*customerPriceRatio;
+					}
 					else
-						prices +=  allprices[i].unitGross* discount*districtPriceRatio*customerPriceRatio;
+						prices +=  allprices[i].unitGross;
+
 				}
 			}
 			
@@ -244,8 +264,22 @@ package model.orderModel
 			{
 				prices +=  allAttachprices[i];
 			}
+			if(discountPolicy == OrderConstant.DISCOUNT_TOTAL_PRICE)
+			{
+				discount = this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
+				if(isFixedCustomerRatio)
+					discount = customerPriceRatio;
+				else
+					discount*=districtPriceRatio*customerPriceRatio;
+
+			}
+			else
+				discount = 1;
 			
-			prices = prices * ( 1 + taxFee);
+			if(nodiscount)
+				discount = 1;
+			
+			prices = prices * discount * ( 1 + taxFee);
 
 			if(prices < 0.15)
 				prices = 0.15;
@@ -277,6 +311,8 @@ package model.orderModel
 			
 			var discount:Number = this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
 			if(isFixedCustomerRatio)
+				discount = 1;
+			if(discountPolicy == OrderConstant.DISCOUNT_TOTAL_PRICE)
 				discount = 1;
 			
 			for(i=0;i < allprices.length;i++)
@@ -325,6 +361,76 @@ package model.orderModel
 			return prices;
 		}
 		
+		public function getNoDiscountAndTaxTotalPrice(picwidth:Number,picheight:Number,ignoreOther:Boolean = false,picinfovo:PicOrderItemVo = null):Number
+		{
+			
+			//var prices:Number = UtilTool.getProcessPrice(picwidth,picheight,measure_unit,unit_price + additional_unitfee,0);	
+			var prices:Number = UtilTool.getProcessPrice(picwidth,picheight,measureUnit,unitPrice,0,pricePolicy,0);
+			
+			
+			//hasDoublePrint = 1;
+			
+			var allprices:Array = [];
+			var haselectTech:Array = getAllSelectedTech();
+			
+			
+			for(var i:int=0;i < procTreeList.length;i++)
+			{
+				if(procTreeList[i].selected)
+				{
+					var tempTree:Vector.<MaterialItemVo> = new Vector.<MaterialItemVo>();
+					tempTree.push(procTreeList[i]);
+					
+					//allprices = allprices.concat(getTechPrice(procTreeList[i],picwidth,picheight,ignoreOther,picinfovo,haselectTech));
+					allprices = allprices.concat(getTechPrice(tempTree,picwidth,picheight,ignoreOther,picinfovo,haselectTech));					
+					
+				}
+				
+			}
+			
+						
+			for(i=0;i < allprices.length;i++)
+			{
+				prices +=  allprices[i].processPrice;
+				if(allprices[i].unitGross != "" && allprices[i].unitGross != null)
+				{
+					if(isFixedCustomerRatio)
+						prices +=  allprices[i].unitGross*customerPriceRatio;
+					else
+						prices +=  allprices[i].unitGross*districtPriceRatio*customerPriceRatio;
+				}
+			}
+			
+			var allAttachprices:Array = [];
+			for(var i:int=0;i < procTreeList.length;i++)
+			{
+				if(procTreeList[i].selected)
+				{
+					var tempTree:Vector.<MaterialItemVo> = new Vector.<MaterialItemVo>();
+					tempTree.push(procTreeList[i]);
+					
+					//allAttachprices = allAttachprices.concat(getTechnoDiscountPrice(procTreeList[i].nextMatList,picwidth,picheight,ignoreOther,picinfovo,haselectTech));	
+					allAttachprices = allAttachprices.concat(getTechnoDiscountPrice(tempTree,picwidth,picheight,ignoreOther,picinfovo,haselectTech));					
+					
+				}
+				
+			}
+			
+			for(i=0;i < allAttachprices.length;i++)
+			{
+				prices +=  allAttachprices[i];
+			}
+			
+			
+			prices = prices * ( 1 + taxFee);
+			
+			if(prices < 0.15)
+				prices = 0.15;
+			
+			
+			return parseFloat(prices.toFixed(2));
+		}
+		
 		private function getDiscount(total:Number):Number
 		{
 			if(total < 1)
@@ -367,7 +473,9 @@ package model.orderModel
 						if(arr[i].selectAttachVoList != null && arr[i].selectAttachVoList.length > 0)
 							attachvo = arr[i].selectAttachVoList[0];
 						
-						var priceInfo:Array = PaintOrderModel.instance.getProcePriceUnit(this.manufacturerCode,arr[i].procCode,this.materialCode,attachvo,techlist);
+						
+						var	priceInfo:Array = PaintOrderModel.instance.getProcePriceUnit(this.manufacturerCode,arr[i].procCode,this.materialCode,attachvo,techlist);
+						
 						var manufacturerProdPrice:Object = PaintOrderModel.instance.getProdProceessDate(this.manufacturerCode,arr[i].procCode);
 
 						if(priceInfo != null && priceInfo.length == 4 && manufacturerProdPrice != null && manufacturerProdPrice.has_discount)
@@ -386,29 +494,29 @@ package model.orderModel
 							{
 								if(OrderConstant.yiXingCutProcess(arr[i].procCode))
 								{
-									totalprice = UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit);
+									totalprice = UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit,pricePolicy,priceInfo[3]);
 									if(priceInfo[3] != null && priceInfo[3] != "")
-										gross =  UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit);
+										gross =  UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit,pricePolicy,0,true);
 								}
-								else if(arr[i].procCode == OrderConstant.AVGCUT_TECHNO)
-								{
-									totalprice = UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight);
-									if(priceInfo[3] != null && priceInfo[3] != "")
-										gross = UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight);
-
-								}
+//								else if(arr[i].procCode == OrderConstant.AVGCUT_TECHNO)
+//								{
+//									totalprice = UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,pricePolicy);
+//									if(priceInfo[3] != null && priceInfo[3] != "")
+//										gross = UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight,pricePolicy);
+//
+//								}
 								else if(arr[i].attachmentList.indexOf(OrderConstant.NEED_PAITING_AREA) >=0)
 								{
 									//if(arr[i].preProc_Code == OrderConstant.PART_LAYOUT_WHITE || arr[i].preProc_Code == OrderConstant.PART_LAYOUT_WHITE_UV)
 									if(OrderConstant.whitePartProcess(arr[i].procCode))
-										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight);
+										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight,pricePolicy,priceInfo[3]);
 									else
-										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
+										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight,pricePolicy,priceInfo[3]);
 									
 									if(priceInfo[3] != null && priceInfo[3] != "")
 									{
 										//gross = UtilTool.getPaintingPrice(priceInfo[3],0,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
-										gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+										gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0,pricePolicy,0);
 										
 									}
 
@@ -417,9 +525,9 @@ package model.orderModel
 								}
 								else
 								{
-									totalprice = UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice);
+									totalprice = UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice,pricePolicy,priceInfo[3]);
 									if(priceInfo[3] != null && priceInfo[3] != "")
-										gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+										gross =  UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 								}
 							}
 							else
@@ -477,36 +585,36 @@ package model.orderModel
 							{
 								if(OrderConstant.yiXingCutProcess(arr[i].procCode))
 								{
-									totalprice = UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit);
+									totalprice = UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit,pricePolicy,priceInfo[3]);
 									if(priceInfo[3] != null && priceInfo[3] != "")
-										totalprice +=  UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit);
+										totalprice +=  UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit,pricePolicy,0,true);
 								}
-								else if(arr[i].procCode == OrderConstant.AVGCUT_TECHNO)
-								{
-									totalprice = UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight);
-									if(priceInfo[3] != null && priceInfo[3] != "")
-										totalprice += UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight);
-									
-								}
+//								else if(arr[i].procCode == OrderConstant.AVGCUT_TECHNO)
+//								{
+//									totalprice = UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,pricePolicy);
+//									if(priceInfo[3] != null && priceInfo[3] != "")
+//										totalprice += UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight,pricePolicy);
+//									
+//								}
 								else if(arr[i].attachmentList.indexOf(OrderConstant.NEED_PAITING_AREA) >=0)
 								{
 									if(OrderConstant.whitePartProcess(arr[i].procCode))
-										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight);
+										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight,pricePolicy);
 									else
-										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
+										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight,pricePolicy);
 									
 									if(priceInfo[3] != null && priceInfo[3] != "")
 									{
 										//gross = UtilTool.getPaintingPrice(priceInfo[3],0,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
-										totalprice +=  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);										
+										totalprice +=  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0,pricePolicy);										
 										
 									}
 								}
 								else
 								{
-									totalprice = UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice);
+									totalprice = UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice,pricePolicy,priceInfo[3]);
 									if(priceInfo[3] != null && priceInfo[3] != "")
-										totalprice +=  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+										totalprice +=  UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 								}
 							}
 							else if(PaintOrderModel.instance.orderType == OrderConstant.CUTTING)
@@ -521,9 +629,9 @@ package model.orderModel
 							if(arr[i].selectAttachVoList != null && arr[i].selectAttachVoList.length > 0 &&  !arr[i].selectAttachVoList[0].is_belongtoClient)
 							{
 								if(!UtilTool.isMeasureUnitByNum(arr[i].selectAttachVoList[0].measure_unit))
-									totalprice += UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0);
+									totalprice += UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0,pricePolicy,0);
 								else if(!ignoreOther)
-									totalprice += UtilTool.getProcessPrice(picwidth,picheight,arr[i].selectAttachVoList[0].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0);
+									totalprice += UtilTool.getProcessPrice(picwidth,picheight,arr[i].selectAttachVoList[0].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0,pricePolicy,0);
 								
 								
 							}
@@ -580,37 +688,37 @@ package model.orderModel
 							{
 								if(OrderConstant.yiXingCutProcess(arr[i].procCode))
 								{
-									totalprice = UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit);
+									totalprice = UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit,pricePolicy,priceInfo[3]);
 									if(priceInfo[3] != null && priceInfo[3] != "")
-										gross =  UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit);
+										gross =  UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit,pricePolicy,0,true);
 								}
-								else if(arr[i].procCode == OrderConstant.AVGCUT_TECHNO)
-								{
-									totalprice = UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight);
-									if(priceInfo[3] != null && priceInfo[3] != "")
-										gross = UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight);
-									
-								}
+//								else if(arr[i].procCode == OrderConstant.AVGCUT_TECHNO)
+//								{
+//									totalprice = UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,pricePolicy);
+//									if(priceInfo[3] != null && priceInfo[3] != "")
+//										gross = UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight,pricePolicy);
+//									
+//								}
 								else if(arr[i].attachmentList.indexOf(OrderConstant.NEED_PAITING_AREA))
 								{
 									//if(arr[i].preProc_Code == OrderConstant.PART_LAYOUT_WHITE || arr[i].preProc_Code == OrderConstant.PART_LAYOUT_WHITE_UV)
 									if(OrderConstant.whitePartProcess(arr[i].procCode))
-										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight);
+										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight,pricePolicy);
 									else
-										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
+										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight,pricePolicy);
 									
 									if(priceInfo[3] != null && priceInfo[3] != "")
 									{
 										//gross = UtilTool.getPaintingPrice(priceInfo[3],0,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
-										gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+										gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0,pricePolicy);
 										
 									}
 								}
 								else
 								{
-									totalprice = UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice);
+									totalprice = UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice,pricePolicy,priceInfo[3]);
 									if(priceInfo[3] != null && priceInfo[3] != "")
-										gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+										gross =  UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 								}
 							}
 							else
@@ -619,7 +727,7 @@ package model.orderModel
 								
 							}
 							if(priceInfo[3] != null && priceInfo[3] != "")
-								gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+								gross =  UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 							//附件不参与计算
 							
 						}
@@ -824,7 +932,7 @@ package model.orderModel
 		public function getMaterialPrice(picwidth:Number,picheight:Number,ignoreOther:Boolean = false,picinfovo:PicOrderItemVo = null):Number
 		{
 			//主材料价格
-			var prices:Number = UtilTool.getProcessPrice(picwidth,picheight,measureUnit,unitPrice,0);
+			var prices:Number = UtilTool.getProcessPrice(picwidth,picheight,measureUnit,unitPrice,0,pricePolicy);
 			
 			var allprices:Array = [];
 			var haselectTech:Array = getAllSelectedTech();
@@ -915,9 +1023,9 @@ package model.orderModel
 							if(arr[i].selectAttachVoList != null && arr[i].selectAttachVoList.length > 0 &&  !arr[i].selectAttachVoList[0].is_belongtoClient)
 							{
 								if(!UtilTool.isMeasureUnitByNum(arr[i].selectAttachVoList[0].measure_unit))
-									totalprice += UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0);
+									totalprice += UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0,pricePolicy,0);
 								else if(!ignoreOther)
-									totalprice += UtilTool.getProcessPrice(picwidth,picheight,arr[i].selectAttachVoList[0].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0);
+									totalprice += UtilTool.getProcessPrice(picwidth,picheight,arr[i].selectAttachVoList[0].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0,pricePolicy,0);
 								
 								
 							}
@@ -946,6 +1054,8 @@ package model.orderModel
 			var discount:Number = this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
 
 			if(isFixedCustomerRatio)
+				discount = 1;
+			if(discountPolicy == OrderConstant.DISCOUNT_TOTAL_PRICE)
 				discount = 1;
 			
 			for(var i:int=0;i < procTreeList.length;i++)
@@ -1026,36 +1136,36 @@ package model.orderModel
 							{
 								if(OrderConstant.yiXingCutProcess(arr[i].procCode))
 								{
-									totalprice = UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit);
+									totalprice = UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit,pricePolicy,priceInfo[3]);
 									if(priceInfo[3] != null && priceInfo[3] != "")
-										gross =  UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit);
+										gross =  UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit,pricePolicy,0,true);
 								}
-								else if(arr[i].procCode == OrderConstant.AVGCUT_TECHNO)
-								{
-									totalprice = UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight);
-									if(priceInfo[3] != null && priceInfo[3] != "")
-										gross = UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight);
-									
-								}
+//								else if(arr[i].procCode == OrderConstant.AVGCUT_TECHNO)
+//								{
+//									totalprice = UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,pricePolicy);
+//									if(priceInfo[3] != null && priceInfo[3] != "")
+//										gross = UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight,pricePolicy);
+//									
+//								}
 								else if(arr[i].attachmentList.indexOf(OrderConstant.NEED_PAITING_AREA) >=0)
 								{
 									if(OrderConstant.whitePartProcess(arr[i].procCode))
-										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight);
+										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight,pricePolicy);
 									else
-										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
+										totalprice = UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight,pricePolicy);
 									
 									if(priceInfo[3] != null && priceInfo[3] != "")
 									{
 										//gross = UtilTool.getPaintingPrice(priceInfo[3],0,picinfovo.picinfo.unwhiteratio,picwidth,picheight);										
-										gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+										gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0,pricePolicy);
 
 									}
 								}
 								else
 								{
-									totalprice = UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice);
+									totalprice = UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice,pricePolicy,priceInfo[3]);
 									if(priceInfo[3] != null && priceInfo[3] != "")
-										gross =  UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+										gross =  UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 								}
 							}
 							else
@@ -1081,7 +1191,13 @@ package model.orderModel
 		{
 			if(this.priceLvl1 == -1)
 			{
-				var params:String = "prodCode="+this.prodCode + "&customerCode=" + Userdata.instance.userAccount + "&manufacturerCode=" + this.manufacturerCode + "&addressId=" + PaintOrderModel.instance.selectAddress.zoneid+"&clientCode="+Userdata.instance.clientCode;
+				var customerCode:String;
+				if(PaintOrderModel.instance.curOrderCustomer != null)
+					customerCode = PaintOrderModel.instance.curOrderCustomer.mobileNumber;
+				else
+					customerCode = Userdata.instance.userAccount;
+				
+				var params:String = "prodCode="+this.prodCode + "&customerCode=" + customerCode + "&manufacturerCode=" + this.manufacturerCode + "&addressId=" + PaintOrderModel.instance.selectAddress.zoneid+"&clientCode="+Userdata.instance.clientCode + "&hubOrgCode=" + Userdata.instance.hubOrgCode;
 				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getProdDiscount + params,this,function(data:String){
 					
 					var result:Object = JSON.parse(data as String);

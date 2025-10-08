@@ -1,12 +1,12 @@
 {
     "x":0,
     "type":"View",
-    "selectedBox":36,
-    "selecteID":42,
+    "selectedBox":41,
+    "selecteID":44,
     "searchKey":"View",
     "props":{"width":1920,"sceneColor":"#ffffff","height":1080},
     "nodeParent":-1,
-    "maxID":43,
+    "maxID":45,
     "label":"View",
     "isOpen":true,
     "isDirectory":true,
@@ -50,13 +50,14 @@
                     "props":{"top":0,"right":0,"left":0,"bottom":0},
                     "nodeParent":24,
                     "label":"Panel",
-                    "isOpen":null,
+                    "isOpen":true,
                     "isDirectory":true,
                     "isAniNode":true,
                     "hasChild":true,
                     "compId":41,
                     "child":[
                         {
+                            "x":45,
                             "type":"Box",
                             "searchKey":"Box",
                             "props":{"y":0,"x":0,"width":980,"top":0,"left":0,"bottom":0},
@@ -82,6 +83,34 @@
                                         ],
                                     "$HIDDEN":false
                                 }]
+                        },
+                        {
+                            "x":45,
+                            "type":"Button",
+                            "searchKey":"Button,yingxingBtn",
+                            "props":{"x":28,"width":160,"var":"yingxingBtn","top":20,"skin":"uiCommonUpdate/small3Btn.png","labelSize":24,"labelColors":"#003dC6,#FFFFFF,#FFFFFF","label":"异形","height":50},
+                            "nodeParent":41,
+                            "label":"yingxingBtn",
+                            "isDirectory":false,
+                            "isAniNode":true,
+                            "hasChild":false,
+                            "compId":43,
+                            "child":[
+                                ]
+                        },
+                        {
+                            "x":45,
+                            "type":"Button",
+                            "searchKey":"Button,cbcBtn",
+                            "props":{"x":191,"width":160,"var":"cbcBtn","top":20,"skin":"uiCommonUpdate/small3Btn.png","labelSize":24,"labelColors":"#003dC6,#FFFFFF,#FFFFFF","label":"彩白彩","height":50},
+                            "nodeParent":41,
+                            "label":"cbcBtn",
+                            "isDirectory":false,
+                            "isAniNode":true,
+                            "hasChild":false,
+                            "compId":44,
+                            "child":[
+                                ]
                         }]
                 },
                 {

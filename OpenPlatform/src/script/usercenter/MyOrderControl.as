@@ -292,6 +292,7 @@ package script.usercenter
 				
 				dateInput.style.width = scaleNum * 222;//Browser.pixelRatio;
 				dateInput.style.height = scaleNum * 44;///Browser.pixelRatio;
+				dateInput.style.borderWidth = scaleNum*2;
 				
 				dateInput.style.fontSize = 24*scaleNum;
 				dateInput2.style.fontSize = 24*scaleNum;
@@ -301,7 +302,8 @@ package script.usercenter
 				dateInput2.style.width = scaleNum * 222;///Browser.pixelRatio;
 				dateInput2.style.height = scaleNum * 44;///Browser.pixelRatio;
 				
-				
+				dateInput2.style.borderWidth = scaleNum*2;
+
 				dateInput.style.top = (pt.y - 121)*scaleNum + "px";
 				dateInput.style.left = (pt.x + 65)*scaleNum +  "px";
 				
@@ -564,10 +566,10 @@ package script.usercenter
 			}
 			uiSkin.exportExcel.disabled = true;
 			
-			//base64Arr = []
-			//getAllImgBase64();
+			base64Arr = []
+			getAllImgBase64();
 			
-			exportExcelData();
+			//exportExcelData();
 
 		}
 		
@@ -575,8 +577,17 @@ package script.usercenter
 		{
 			if(picList.length > 0)
 			{
-				Browser.window.getImgBase64(picList[0],getImageBase64Back);
-				picList.splice(0,1);
+				if(picList[0] != "")
+				{
+					Browser.window.getImgBase64(picList[0],getImageBase64Back);
+					picList.splice(0,1);
+				}
+				else
+				{
+					picList.splice(0,1);
+					this.base64Arr.push("");
+					getAllImgBase64();
+				}
 			}
 			else
 			{

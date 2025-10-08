@@ -42,7 +42,8 @@ package model.orderModel
 		public static const ATTACH_PJZZ:String = "SPzz";//遮罩图片
 		public static const ATTACH_PJSM:String = "SPsm";//双面图片
 
-		
+		public static const ATTACH_PLT:String = "SPplt";//双面图片
+
 
 		public static const CUTOFF_H_V:String = "SPpj"; //横向竖直拼接
 		public static const AVERAGE_CUTOFF:String = "SPdfcq"; //等份裁切
@@ -132,7 +133,15 @@ package model.orderModel
 
 		public static const MAX_ORDER_NUMER:int = 100;
 
+		public static const 	PRICE_ADD_ALL:int = 1;//叠加底价
+		public static const 	PRICE_FIXED_BASE_PRICE:int = 2;//固定底价
 
+		public static const 	DISCOUNT_GROSS_MARGIN:int = 1;//毛利率打折
+		public static const 	DISCOUNT_TOTAL_PRICE:int = 2;//总价打折
+		
+		public static const  matCutLength:Array = [100,80,60];
+
+		
 		public static function backSideUnSame(procCode:String):Boolean
 		{
 			if(procCode == DOUBLE_SIDE_UNSAME_TECHNO || procCode == DOUBLE_SIDE_UNSAME_TECHNO_1050 || procCode == DOUBLE_SIDE_UNSAME_TECHNO_1136 || procCode == DOUBLE_SIDE_UNSAME_TECHNO_UV)

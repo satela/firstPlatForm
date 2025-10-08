@@ -5,6 +5,8 @@ package ui.order {
 	import script.order.CbcPreviewController;
 
 	public class CbcPreViewPanelUI extends View {
+		public var yingxingBtn:Button;
+		public var cbcBtn:Button;
 		public var waittingPanel:Panel;
 		public var leftTime:Label;
 		public var loadingTips:Label;

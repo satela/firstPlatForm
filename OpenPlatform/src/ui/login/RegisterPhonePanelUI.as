@@ -72,6 +72,7 @@ package ui.login {
 		public var confirmJoin:Button;
 		public var closeJoin:Button;
 		public var auditTips:Label;
+		public var exitBtn:Button;
 		public var contractpanel:Panel;
 		public var txtpanel:Panel;
 		public var sevicepro:Text;

@@ -2,11 +2,11 @@
     "x":0,
     "type":"Scene",
     "selectedBox":3,
-    "selecteID":70,
+    "selecteID":81,
     "searchKey":"Scene",
     "props":{"width":1280,"sceneColor":"#fffdfd","height":832},
     "nodeParent":-1,
-    "maxID":78,
+    "maxID":82,
     "label":"Scene",
     "isOpen":true,
     "isDirectory":true,
@@ -69,7 +69,8 @@
                     "compId":77,
                     "child":[
                         ],
-                    "$LOCKED":true
+                    "$LOCKED":true,
+                    "$HIDDEN":true
                 },
                 {
                     "x":30,

@@ -55,10 +55,14 @@ package script
 			uiSkin.leftMenuPanel.vScrollBarSkin = "";
 			uiSkin.contentPanel.vScrollBarSkin = "";
 
-			uiSkin.accountlbl.text = Userdata.instance.userName;// + Userdata.instance.userAccount;
+			uiSkin.accountlbl.text = Userdata.instance.userName;
+			
+			
 			viewArr = [MyWorkPanelUI,PicManagerPanelUI,OrderListPanelUI,EnterPrizeInfoPaneUI,ChargePanelUI,AccountSettingPanelUI,CustomManagerPanelUI,CustomerTransactionPanelUI,StatisticalAnalyPanelUI];
 			
 			menuBtnList = [uiSkin.workBtn,uiSkin.picBtn,uiSkin.orderbtn,uiSkin.companyBtn,uiSkin.moneyBtn,uiSkin.settingBtn,uiSkin.customBtn,uiSkin.transactionBtn,uiSkin.statisticalBtn];
+			
+		
 			
 			for(var i:int=0;i < menuBtnList.length;i++)
 			{
@@ -135,7 +139,7 @@ package script
 			else if(result.code == "1058" || result.code　== "404")
 			{
 				//ViewManager.instance.openView(ViewManager.VIEW_USERCENTER,true);
-				ViewManager.instance.openView(ViewManager.VIEW_REGPANEL,true);
+				ViewManager.instance.openView(ViewManager.VIEW_REGPANEL,true,{"step":2});
 
 			}
 		}
@@ -155,7 +159,11 @@ package script
 				Userdata.instance.company = result.data.name;
 				Userdata.instance.companyShort = result.data.shortName;
 				Userdata.instance.founderPhone = result.data.founderMobileNumber;
+				Userdata.instance.hubOrgCode = result.data.hubOrgCode;
+				if(Userdata.instance.hubOrgCode != "")
+					uiSkin.accountlbl.text += "(企业级)";
 				
+
 			}
 		}
 		

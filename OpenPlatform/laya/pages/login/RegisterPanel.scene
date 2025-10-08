@@ -2,11 +2,11 @@
     "x":0,
     "type":"View",
     "selectedBox":207,
-    "selecteID":254,
+    "selecteID":255,
     "searchKey":"View",
     "props":{"width":1920,"sceneColor":"#ffffff","height":1080},
     "nodeParent":-1,
-    "maxID":255,
+    "maxID":256,
     "label":"View",
     "isOpen":true,
     "isDirectory":true,
@@ -2090,6 +2090,20 @@
                                     "$HIDDEN":false
                                 }],
                             "$HIDDEN":true
+                        },
+                        {
+                            "x":45,
+                            "type":"Button",
+                            "searchKey":"Button,exitBtn",
+                            "props":{"y":-112,"x":1493,"var":"exitBtn","skin":"uiCommonUpdate/greenBtn.png","labelSize":20,"labelFont":"SimHei","labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","label":"退出"},
+                            "nodeParent":207,
+                            "label":"exitBtn",
+                            "isDirectory":false,
+                            "isAniNode":true,
+                            "hasChild":false,
+                            "compId":255,
+                            "child":[
+                                ]
                         }],
                     "$HIDDEN":false
                 }],

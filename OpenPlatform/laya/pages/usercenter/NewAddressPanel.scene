@@ -1,12 +1,12 @@
 {
     "x":0,
     "type":"View",
-    "selectedBox":107,
-    "selecteID":121,
+    "selectedBox":6,
+    "selecteID":166,
     "searchKey":"View",
     "props":{"width":1920,"sceneColor":"#ffffff","height":1080},
     "nodeParent":-1,
-    "maxID":166,
+    "maxID":172,
     "label":"View",
     "isOpen":true,
     "isDirectory":true,
@@ -366,7 +366,7 @@
                                 {
                                     "type":"TextInput",
                                     "searchKey":"TextInput,input_address",
-                                    "props":{"y":13,"x":36,"width":988,"var":"input_address","valign":"top","prompt":"请输入详细地址，如道路、门牌号、小区、楼栋单元等信息","presetID":3,"preset":"laya/pages/prefabs/CmykInput.prefab","height":245},
+                                    "props":{"y":13,"x":36,"width":988,"var":"input_address","valign":"top","prompt":"请输入详细地址，如道路、门牌号、小区、楼栋单元等信息","presetID":3,"preset":"laya/pages/prefabs/CmykInput.prefab","height":135},
                                     "nodeParent":156,
                                     "label":"inputTxt",
                                     "isDirectory":false,
@@ -430,6 +430,106 @@
                         },
                         {
                             "x":45,
+                            "type":"Image",
+                            "selectedBox":25,
+                            "selecteID":62,
+                            "searchKey":"Image,outOrderNo",
+                            "props":{"y":599,"x":217,"var":"outOrderNo","skin":"commers/inputbg.png","sizeGrid":"5,5,5,5","presetID":1,"preset":"laya/pages/prefabs/CmykInput.prefab"},
+                            "nodeParent":6,
+                            "maxID":63,
+                            "label":"outOrderNo",
+                            "isOpen":true,
+                            "isDirectory":true,
+                            "isAniNode":true,
+                            "hasChild":true,
+                            "compId":166,
+                            "child":[
+                                {
+                                    "x":60,
+                                    "type":"Label",
+                                    "searchKey":"Label",
+                                    "props":{"x":-156,"text":"订单号：","presetID":2,"preset":"laya/pages/prefabs/CmykInput.prefab"},
+                                    "nodeParent":166,
+                                    "label":"Label(CmykInput)",
+                                    "isDirectory":false,
+                                    "isAniNode":true,
+                                    "hasChild":false,
+                                    "compId":167,
+                                    "child":[
+                                        ]
+                                },
+                                {
+                                    "x":60,
+                                    "type":"TextInput",
+                                    "searchKey":"TextInput,outOrderNoInput",
+                                    "props":{"var":"outOrderNoInput","prompt":"请输入外部订单号","presetID":3,"preset":"laya/pages/prefabs/CmykInput.prefab"},
+                                    "nodeParent":166,
+                                    "label":"inputTxt",
+                                    "isDirectory":false,
+                                    "isAniNode":true,
+                                    "hasChild":false,
+                                    "compId":168,
+                                    "child":[
+                                        ]
+                                },
+                                {
+                                    "x":60,
+                                    "type":"Label",
+                                    "searchKey":"Label",
+                                    "props":{"presetID":4,"preset":"laya/pages/prefabs/CmykInput.prefab"},
+                                    "nodeParent":166,
+                                    "label":"errorlbl",
+                                    "isDirectory":false,
+                                    "isAniNode":true,
+                                    "hasChild":false,
+                                    "compId":169,
+                                    "child":[
+                                        ]
+                                },
+                                {
+                                    "x":60,
+                                    "type":"Script",
+                                    "switchAble":true,
+                                    "source":"src/script/prefabScript/CmykInputControl.as",
+                                    "searchKey":"Script,CmykInputControl",
+                                    "removeAble":true,
+                                    "props":{"presetID":5,"preset":"laya/pages/prefabs/CmykInput.prefab"},
+                                    "nodeParent":166,
+                                    "label":"CmykInputControl",
+                                    "isDirectory":false,
+                                    "isAniNode":true,
+                                    "hasChild":false,
+                                    "compId":170,
+                                    "child":[
+                                        ]
+                                },
+                                {
+                                    "x":60,
+                                    "type":"Button",
+                                    "searchKey":"Button",
+                                    "props":{"presetID":6,"preset":"laya/pages/prefabs/CmykInput.prefab"},
+                                    "nodeParent":166,
+                                    "label":"delBtn",
+                                    "isDirectory":false,
+                                    "isAniNode":true,
+                                    "hasChild":false,
+                                    "compId":171,
+                                    "child":[
+                                        ]
+                                }],
+                            "animations":[
+                                {
+                                    "nodes":[
+                                        ],
+                                    "name":"ani1",
+                                    "id":1,
+                                    "frameRate":24,
+                                    "action":0
+                                }],
+                            "$HIDDEN":false
+                        },
+                        {
+                            "x":45,
                             "type":"Box",
                             "searchKey":"Box,deliveryBox",
                             "props":{"y":599,"x":13,"var":"deliveryBox"},
@@ -482,7 +582,8 @@
                                     "compId":165,
                                     "child":[
                                         ]
-                                }]
+                                }],
+                            "$HIDDEN":true
                         },
                         {
                             "x":45,

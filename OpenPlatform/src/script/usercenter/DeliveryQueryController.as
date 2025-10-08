@@ -30,7 +30,7 @@ package script.usercenter
 			
 			uiSkin.packageList.itemRender = DeliveryPackageCell;
 			uiSkin.packageList.repeatX = 1;
-			uiSkin.packageList.spaceY = 0;
+			uiSkin.packageList.spaceY = 5;
 			
 			uiSkin.packageList.renderHandler = new Handler(this, updatePackageList);
 			uiSkin.packageList.selectEnable = false;

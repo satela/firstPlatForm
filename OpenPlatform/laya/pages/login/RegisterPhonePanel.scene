@@ -2,11 +2,11 @@
     "x":0,
     "type":"View",
     "selectedBox":207,
-    "selecteID":256,
+    "selecteID":257,
     "searchKey":"View",
     "props":{"width":1080,"sceneColor":"#ffffff","height":1920},
     "nodeParent":-1,
-    "maxID":257,
+    "maxID":258,
     "label":"View",
     "isOpen":true,
     "isDirectory":true,
@@ -197,14 +197,13 @@
                     "props":{"var":"step1Panel","top":235,"right":0,"left":0},
                     "nodeParent":3,
                     "label":"step1Panel",
-                    "isOpen":true,
+                    "isOpen":false,
                     "isDirectory":true,
                     "isAniNode":true,
                     "hasChild":true,
                     "compId":151,
                     "child":[
                         {
-                            "x":45,
                             "type":"Image",
                             "selectedBox":25,
                             "selecteID":60,
@@ -303,7 +302,6 @@
                             "$HIDDEN":false
                         },
                         {
-                            "x":45,
                             "type":"Image",
                             "selectedBox":25,
                             "selecteID":47,
@@ -402,7 +400,6 @@
                             "$HIDDEN":true
                         },
                         {
-                            "x":45,
                             "type":"Image",
                             "selectedBox":25,
                             "selecteID":60,
@@ -501,7 +498,6 @@
                             "$HIDDEN":false
                         },
                         {
-                            "x":45,
                             "type":"Image",
                             "selectedBox":25,
                             "selecteID":60,
@@ -600,7 +596,6 @@
                             "$HIDDEN":true
                         },
                         {
-                            "x":45,
                             "type":"Image",
                             "searchKey":"Image",
                             "props":{"y":351,"x":530,"width":274,"skin":"uiCommonUpdate/codebg.jpg","height":78},
@@ -679,7 +674,6 @@
                                 }]
                         },
                         {
-                            "x":45,
                             "type":"Image",
                             "selectedBox":25,
                             "selecteID":60,
@@ -778,7 +772,6 @@
                             "$HIDDEN":false
                         },
                         {
-                            "x":45,
                             "type":"Button",
                             "searchKey":"Button,btnGetCode",
                             "props":{"y":492,"x":530,"width":267,"var":"btnGetCode","skin":"uiCommonUpdate/greenBtn.png","labelSize":36,"labelFont":"SimHei","labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","labelAlign":"center","label":"获取验证码","height":66},
@@ -793,7 +786,6 @@
                             "$HIDDEN":false
                         },
                         {
-                            "x":45,
                             "type":"Label",
                             "searchKey":"Label,codeValid",
                             "props":{"y":499,"x":811,"wordWrap":true,"width":243,"var":"codeValid","text":"未收到短信验证码，可输入\"d5n9t2\"注册。","height":55,"fontSize":24,"font":"SimHei","color":"#003dc6"},
@@ -808,7 +800,6 @@
                             "$HIDDEN":false
                         },
                         {
-                            "x":45,
                             "type":"Image",
                             "selectedBox":25,
                             "selecteID":60,
@@ -907,7 +898,6 @@
                             "$HIDDEN":false
                         },
                         {
-                            "x":45,
                             "type":"Box",
                             "searchKey":"Box",
                             "props":{"y":406,"x":835.5},
@@ -920,7 +910,6 @@
                             "compId":148,
                             "child":[
                                 {
-                                    "x":60,
                                     "type":"Label",
                                     "searchKey":"Label",
                                     "props":{"y":0,"x":0,"text":"看不清？","fontSize":24,"font":"SimHei","color":"#003dc6"},
@@ -935,7 +924,6 @@
                                     "$HIDDEN":false
                                 },
                                 {
-                                    "x":60,
                                     "type":"Text",
                                     "selectedBox":3,
                                     "searchKey":"Text,txtRefresh",
@@ -980,7 +968,6 @@
                             "$HIDDEN":false
                         },
                         {
-                            "x":45,
                             "type":"Button",
                             "searchKey":"Button,gotoNext",
                             "props":{"y":618,"x":704.5,"width":328,"var":"gotoNext","skin":"uiCommonUpdate/greenBtn.png","labelSize":36,"labelFont":"SimHei","labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","labelAlign":"center","label":"完成并下一步","height":66},
@@ -2097,6 +2084,20 @@
                             "child":[
                                 ],
                             "$HIDDEN":false
+                        },
+                        {
+                            "x":45,
+                            "type":"Button",
+                            "searchKey":"Button,exitBtn",
+                            "props":{"y":-218,"x":917,"var":"exitBtn","skin":"uiCommonUpdate/greenBtn.png","labelSize":20,"labelFont":"SimHei","labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","label":"退出"},
+                            "nodeParent":207,
+                            "label":"exitBtn",
+                            "isDirectory":false,
+                            "isAniNode":true,
+                            "hasChild":false,
+                            "compId":257,
+                            "child":[
+                                ]
                         }],
                     "$HIDDEN":false
                 }],

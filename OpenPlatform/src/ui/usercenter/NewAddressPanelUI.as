@@ -16,6 +16,9 @@ package ui.usercenter {
 		public var delBtn:Button;
 		public var input_address:TextInput;
 		public var delBtn:Button;
+		public var outOrderNo:Image;
+		public var outOrderNoInput:TextInput;
+		public var delBtn:Button;
 		public var deliveryBox:Box;
 		public var defaulDeliveryType:ComboBox;
 		public var getDeliveryList:Button;

@@ -1,8 +1,8 @@
 {
     "x":0,
     "type":"View",
-    "selectedBox":230,
-    "selecteID":278,
+    "selectedBox":258,
+    "selecteID":265,
     "searchKey":"View",
     "props":{"width":1624,"top":0,"sceneColor":"#ffffff","right":0,"left":0,"height":1080,"bottom":0},
     "nodeParent":-1,
@@ -747,7 +747,7 @@
                         }],
                     "$HIDDEN":false
                 }],
-            "$HIDDEN":true
+            "$HIDDEN":false
         }],
     "animations":[
         {

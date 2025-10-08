@@ -13,8 +13,6 @@ package script
 	
 	import ui.FirstPagePanelUI;
 	import ui.LoginViewUI;
-	import ui.PaintOrderPanelUI;
-	import ui.PicManagePanelUI;
 	import ui.PopUpDialogUI;
 	import ui.PopUpPhoneDialogUI;
 	import ui.common.PicturePopDialogUI;
@@ -249,6 +247,7 @@ package script
 			viewDict[VIEW_PICTURE_CHECK] = PicCheckPanelUI;
 			viewDict[VIEW_POPUPDIALOG_WITH_PICTURE] = PicturePopDialogUI;
 
+			//viewDict[VIEW_SELL_PRICE_SHARE_PANEL] = SellPriceSharePhonePanelUI;
 
 			viewDict[VIEW_SELECT_ADDRESS] = SelectAddressPanelUI;
 			viewDict[VIEW_SELECT_FACTORY] = SelectFactoryPanelUI;

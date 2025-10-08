@@ -14,6 +14,8 @@ package script.login
 	
 	import model.HttpRequestUtil;
 	import model.Userdata;
+	import model.orderModel.PaintOrderModel;
+	import model.picmanagerModel.DirectoryFileModel;
 	import model.users.CityAreaVo;
 	
 	import script.ViewManager;
@@ -284,6 +286,8 @@ package script.login
 			uiSkin.agreebox.on(Event.CLICK,this,onAgreeService);
 			uiSkin.okbtn.on(Event.CLICK,this,onReadService);
 			uiSkin.applyBtn.on(Event.CLICK,this,onApplayCompanyRegister);
+			uiSkin.exitBtn.on(Event.CLICK,this,onExit);
+				
 
 		}
 		
@@ -1176,6 +1180,28 @@ package script.login
 				onCloseScene();
 				ViewManager.showAlert("申请成功，请等待管理者审核");
 
+			}
+		}
+		
+		private function onExit():void
+		{
+			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.loginOutUrl,this,onLoginOutBack,"","post");
+			
+		}
+		
+		private function onLoginOutBack(data:Object):void
+		{
+			var result:Object = JSON.parse(data as String);
+			if(result.code == "0")
+			{
+				UtilTool.setLocalVar("userToken","");
+				//UtilTool.setLocalVar("userpwd","");
+				PaintOrderModel.instance.resetData();
+				DirectoryFileModel.instance.resetData();
+				Userdata.instance.isLogin = false;
+				Userdata.instance.resetData();
+				ViewManager.instance.openView(ViewManager.VIEW_lOGPANEL,true);
+				
 			}
 		}
 		

@@ -1,6 +1,7 @@
 package model.picmanagerModel
 {
 	import model.Userdata;
+	import model.users.AddressVo;
 	
 	import utils.UtilTool;
 
@@ -66,6 +67,10 @@ package model.picmanagerModel
 		public var hasTifAi:Boolean = false;
 		
 		public var relatedTimes:int = 0;//被关联次数
+		
+		public var expressId:int;
+		public var outOrderNo:String;
+		
 		//public var max
 		
 		public function PicInfoVo(fileinfo:Object,dtype:int)
@@ -76,6 +81,9 @@ package model.picmanagerModel
 				directName = fileinfo.dirName;
 				//parentDirect = fileinfo.dpath;
 				directId = fileinfo.dirId;
+				expressId = fileinfo.expressId;
+				outOrderNo = fileinfo.outOrderNo;
+				
 			}
 			else if(fileinfo != null)
 			{
@@ -170,8 +178,14 @@ package model.picmanagerModel
 				{
 					isProcessing = true;
 				}
+				
 
 				picClass = fileinfo.fileType;
+				if(picClass.toLocaleLowerCase() == "plt")
+				{
+					isProcessing = false;
+					
+				}
 				//picClass = picClass.toLocaleLowerCase();
 				
 				
@@ -231,9 +245,9 @@ package model.picmanagerModel
 		public function get tailFix():String
 		{
 			if(picClass.toUpperCase() == "PNG")
-				return ".png";
-			else if((picClass.toUpperCase() == "TIF" || picClass.toUpperCase() == "TIFF") && hasTifAi)
-				return ".png";
+				return ".jpg";
+			//else if((picClass.toUpperCase() == "TIF" || picClass.toUpperCase() == "TIFF") && hasTifAi)
+			//	return ".png";
 			
 			else return ".jpg";
 		}

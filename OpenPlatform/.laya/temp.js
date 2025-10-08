@@ -230,8 +230,11 @@ var ___Laya=(function(){
 		var erralert=0;
 		if (value){
 			Browser.window.onerror=function (msg,url,line,column,detail){
-				if (erralert++< 5 && detail)
-					alert("出错啦，请把此信息截图给研发商\n"+msg+"\n"+detail.stack);
+				var json=Laya.loader.getRes("config.json?"+Userdata.instance.configVersion);
+				if(json !=null)
+					var shortName=json["shortName"];
+				var post={"platformName":shortName,"platformUrl":Browser.window.location.href,"account":Userdata.instance.userAccount,"errorMsg":msg+"\n"+detail.stack};
+				HttpRequestUtil.instance.Request(HttpRequestUtil.managerServerUrl+"t_error/addError" ,this,null,post,"post");
 			}
 			}else {
 			Browser.window.onerror=null;
@@ -1347,10 +1350,15 @@ var PicInfoVo=(function(){
 		this.aiPicDeadline=null;
 		this.hasTifAi=false;
 		this.relatedTimes=0;
+		//被关联次数
+		this.expressId=0;
+		this.outOrderNo=null;
 		this.picType=dtype;
 		if(this.picType==0){
 			this.directName=fileinfo.dirName;
 			this.directId=fileinfo.dirId;
+			this.expressId=fileinfo.expressId;
+			this.outOrderNo=fileinfo.outOrderNo;
 		}
 		else if(fileinfo !=null){
 			this.fid=fileinfo.fileId;
@@ -1415,6 +1423,9 @@ var PicInfoVo=(function(){
 				this.isProcessing=true;
 			}
 			this.picClass=fileinfo.fileType;
+			if(this.picClass.toLocaleLowerCase()=="plt"){
+				this.isProcessing=false;
+			}
 			if(this.isCdr)
 				this.picClass="zip";
 			if(fattr !=null && fattr.flag==1){
@@ -1453,9 +1464,7 @@ var PicInfoVo=(function(){
 
 	__getset(0,__proto,'tailFix',function(){
 		if(this.picClass.toUpperCase()=="PNG")
-			return ".png";
-		else if((this.picClass.toUpperCase()=="TIF" || this.picClass.toUpperCase()=="TIFF")&& this.hasTifAi)
-		return ".png";
+			return ".jpg";
 		else return ".jpg";
 	});
 
@@ -1599,6 +1608,8 @@ var Userdata=(function(){
 		this.defaultManufactureSelected=true;
 		this.orderBasePrice=2;
 		this.paymentQrCode="";
+		//二维码收款图片
+		this.hubOrgCode=null;
 	}
 
 	__class(Userdata,'model.Userdata');
@@ -1652,6 +1663,15 @@ var Userdata=(function(){
 				break ;
 			}
 		}
+	}
+
+	__proto.getAddrById=function(id){
+		for(var i=0;i < this.addressList.length;i++){
+			if(this.addressList[i].id==id){
+				return this.addressList[i];
+			}
+		}
+		return null;
 	}
 
 	__proto.getDefaultAddress=function(){
@@ -1734,7 +1754,6 @@ var Userdata=(function(){
 		return this.addressList;
 	});
 
-	//二维码收款图片
 	__getset(1,Userdata,'instance',function(){
 		if(Userdata._instance==null)
 			Userdata._instance=new Userdata();
@@ -1817,8 +1836,17 @@ var ProductVo=(function(){
 		//如果有双面打印的工艺，这个等于2，用于主材料计算价格
 		this.merchanList=[];
 		this.priority=0;
+		//优先级，由所属输出中心优先级决定
+		this.pricePolicy=1;
+		//1 叠加底价 2 固定底价
+		this.discountPolicy=1;
 		for(var key in data)
 		this[key]=data[key];
+		var factoryVo=PaintOrderModel.instance.getManuFactureInfo(this.manufacturerCode);
+		if(factoryVo !=null){
+			this.pricePolicy=factoryVo.pricePolicy;
+			this.discountPolicy=factoryVo.discountPolicy;
+		}
 	}
 
 	__class(ProductVo,'model.orderModel.ProductVo');
@@ -1909,7 +1937,7 @@ var ProductVo=(function(){
 	__proto.getTotalPrice=function(picwidth,picheight,ignoreOther,picinfovo,nodiscount){
 		(ignoreOther===void 0)&& (ignoreOther=false);
 		(nodiscount===void 0)&& (nodiscount=false);
-		var prices=UtilTool.getProcessPrice(picwidth,picheight,this.measureUnit,this.unitPrice,0);;
+		var prices=UtilTool.getProcessPrice(picwidth,picheight,this.measureUnit,this.unitPrice,0,this.pricePolicy,0);
 		var allprices=[];
 		var haselectTech=this.getAllSelectedTech();
 		for(var i=0;i < this.procTreeList.length;i++){
@@ -1919,16 +1947,23 @@ var ProductVo=(function(){
 				allprices=allprices.concat(this.getTechPrice(tempTree,picwidth,picheight,ignoreOther,picinfovo,haselectTech));
 			}
 		};
-		var discount=this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
+		var discount=1;
+		if(this.discountPolicy==1){
+			discount=this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
+		}
 		if(nodiscount)
 			discount=1;
 		for(i=0;i < allprices.length;i++){
 			prices+=allprices[i].processPrice;
 			if(allprices[i].unitGross !="" && allprices[i].unitGross !=null){
-				if(this.isFixedCustomerRatio)
-					prices+=allprices[i].unitGross*this.customerPriceRatio;
+				if(this.discountPolicy==1){
+					if(this.isFixedCustomerRatio)
+						prices+=allprices[i].unitGross*this.customerPriceRatio;
+					else
+					prices+=allprices[i].unitGross*discount*this.districtPriceRatio*this.customerPriceRatio;
+				}
 				else
-				prices+=allprices[i].unitGross*discount*this.districtPriceRatio*this.customerPriceRatio;
+				prices+=allprices[i].unitGross;
 			}
 		};
 		var allAttachprices=[];
@@ -1942,7 +1977,18 @@ var ProductVo=(function(){
 		for(i=0;i < allAttachprices.length;i++){
 			prices+=allAttachprices[i];
 		}
-		prices=prices *(1+this.taxFee);
+		if(this.discountPolicy==2){
+			discount=this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
+			if(this.isFixedCustomerRatio)
+				discount=this.customerPriceRatio;
+			else
+			discount*=this.districtPriceRatio*this.customerPriceRatio;
+		}
+		else
+		discount=1;
+		if(nodiscount)
+			discount=1;
+		prices=prices *discount *(1+this.taxFee);
 		if(prices < 0.15)
 			prices=0.15;
 		return parseFloat(prices.toFixed(2));
@@ -1962,6 +2008,8 @@ var ProductVo=(function(){
 		};
 		var discount=this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
 		if(this.isFixedCustomerRatio)
+			discount=1;
+		if(this.discountPolicy==2)
 			discount=1;
 		for(i=0;i < allprices.length;i++){
 			if(allprices[i].unitGross !="" && allprices[i].unitGross !=null)
@@ -1990,6 +2038,44 @@ var ProductVo=(function(){
 			if(allprices[i].unitGross !="" && allprices[i].unitGross !=null)
 				prices+=allprices[i].unitGross;}
 		return prices;
+	}
+
+	__proto.getNoDiscountAndTaxTotalPrice=function(picwidth,picheight,ignoreOther,picinfovo){
+		(ignoreOther===void 0)&& (ignoreOther=false);
+		var prices=UtilTool.getProcessPrice(picwidth,picheight,this.measureUnit,this.unitPrice,0,this.pricePolicy,0);
+		var allprices=[];
+		var haselectTech=this.getAllSelectedTech();
+		for(var i=0;i < this.procTreeList.length;i++){
+			if(this.procTreeList[i].selected){
+				var tempTree=[];
+				tempTree.push(this.procTreeList[i]);
+				allprices=allprices.concat(this.getTechPrice(tempTree,picwidth,picheight,ignoreOther,picinfovo,haselectTech));
+			}
+		}
+		for(i=0;i < allprices.length;i++){
+			prices+=allprices[i].processPrice;
+			if(allprices[i].unitGross !="" && allprices[i].unitGross !=null){
+				if(this.isFixedCustomerRatio)
+					prices+=allprices[i].unitGross*this.customerPriceRatio;
+				else
+				prices+=allprices[i].unitGross*this.districtPriceRatio*this.customerPriceRatio;
+			}
+		};
+		var allAttachprices=[];
+		for(var i=0;i < this.procTreeList.length;i++){
+			if(this.procTreeList[i].selected){
+				var tempTree=[];
+				tempTree.push(this.procTreeList[i]);
+				allAttachprices=allAttachprices.concat(this.getTechnoDiscountPrice(tempTree,picwidth,picheight,ignoreOther,picinfovo,haselectTech));
+			}
+		}
+		for(i=0;i < allAttachprices.length;i++){
+			prices+=allAttachprices[i];
+		}
+		prices=prices *(1+this.taxFee);
+		if(prices < 0.15)
+			prices=0.15;
+		return parseFloat(prices.toFixed(2));
 	}
 
 	__proto.getDiscount=function(total){
@@ -2029,28 +2115,23 @@ var ProductVo=(function(){
 						arr[i].preProc_Price=priceInfo[2];
 						if(PaintOrderModel.instance.orderType=="Penyin"){
 							if(OrderConstant.yiXingCutProcess(arr[i].procCode)){
-								totalprice=UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit);
+								totalprice=UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit,this.pricePolicy,priceInfo[3]);
 								if(priceInfo[3] !=null && priceInfo[3] !="")
-									gross=UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit);
-							}
-							else if(arr[i].procCode=="SPTE10160"){
-								totalprice=UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight);
-								if(priceInfo[3] !=null && priceInfo[3] !="")
-									gross=UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight);
+									gross=UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit,this.pricePolicy,0,true);
 							}
 							else if(arr[i].attachmentList.indexOf("SPpymj")>=0){
 								if(OrderConstant.whitePartProcess(arr[i].procCode))
-									totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight);
+									totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight,this.pricePolicy,priceInfo[3]);
 								else
-								totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
+								totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight,this.pricePolicy,priceInfo[3]);
 								if(priceInfo[3] !=null && priceInfo[3] !=""){
-									gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+									gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0,this.pricePolicy,0);
 								}
 							}
 							else{
-								totalprice=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice);
+								totalprice=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice,this.pricePolicy,priceInfo[3]);
 								if(priceInfo[3] !=null && priceInfo[3] !="")
-									gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+									gross=UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 							}
 						}
 						else{
@@ -2086,28 +2167,23 @@ var ProductVo=(function(){
 						arr[i].preProc_Price=priceInfo[2];
 						if(PaintOrderModel.instance.orderType=="Penyin" && manufacturerProdPrice !=null && !manufacturerProdPrice.has_discount){
 							if(OrderConstant.yiXingCutProcess(arr[i].procCode)){
-								totalprice=UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit);
+								totalprice=UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit,this.pricePolicy,priceInfo[3]);
 								if(priceInfo[3] !=null && priceInfo[3] !="")
-									totalprice+=UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit);
-							}
-							else if(arr[i].procCode=="SPTE10160"){
-								totalprice=UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight);
-								if(priceInfo[3] !=null && priceInfo[3] !="")
-									totalprice+=UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight);
+									totalprice+=UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit,this.pricePolicy,0,true);
 							}
 							else if(arr[i].attachmentList.indexOf("SPpymj")>=0){
 								if(OrderConstant.whitePartProcess(arr[i].procCode))
-									totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight);
+									totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight,this.pricePolicy);
 								else
-								totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
+								totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight,this.pricePolicy);
 								if(priceInfo[3] !=null && priceInfo[3] !=""){
-									totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+									totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0,this.pricePolicy);
 								}
 							}
 							else{
-								totalprice=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice);
+								totalprice=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice,this.pricePolicy,priceInfo[3]);
 								if(priceInfo[3] !=null && priceInfo[3] !="")
-									totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+									totalprice+=UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 							}
 						}
 						else if(PaintOrderModel.instance.orderType=="Zipai"){
@@ -2116,9 +2192,9 @@ var ProductVo=(function(){
 						totalprice *=this.procFeeRatio;
 						if(arr[i].selectAttachVoList !=null && arr[i].selectAttachVoList.length > 0 && !arr[i].selectAttachVoList[0].is_belongtoClient){
 							if(!UtilTool.isMeasureUnitByNum(arr[i].selectAttachVoList[0].measure_unit))
-								totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0);
+								totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0,this.pricePolicy,0);
 							else if(!ignoreOther)
-							totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].selectAttachVoList[0].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0);
+							totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].selectAttachVoList[0].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0,this.pricePolicy,0);
 						}
 					}
 					prices.push(totalprice);
@@ -2151,35 +2227,30 @@ var ProductVo=(function(){
 						arr[i].preProc_Price=priceInfo[2];
 						if(PaintOrderModel.instance.orderType=="Penyin"){
 							if(OrderConstant.yiXingCutProcess(arr[i].procCode)){
-								totalprice=UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit);
+								totalprice=UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit,this.pricePolicy,priceInfo[3]);
 								if(priceInfo[3] !=null && priceInfo[3] !="")
-									gross=UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit);
-							}
-							else if(arr[i].procCode=="SPTE10160"){
-								totalprice=UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight);
-								if(priceInfo[3] !=null && priceInfo[3] !="")
-									gross=UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight);
+									gross=UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit,this.pricePolicy,0,true);
 							}
 							else if(arr[i].attachmentList.indexOf("SPpymj")){
 								if(OrderConstant.whitePartProcess(arr[i].procCode))
-									totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight);
+									totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight,this.pricePolicy);
 								else
-								totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
+								totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight,this.pricePolicy);
 								if(priceInfo[3] !=null && priceInfo[3] !=""){
-									gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+									gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0,this.pricePolicy);
 								}
 							}
 							else{
-								totalprice=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice);
+								totalprice=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice,this.pricePolicy,priceInfo[3]);
 								if(priceInfo[3] !=null && priceInfo[3] !="")
-									gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+									gross=UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 							}
 						}
 						else{
 							totalprice=UtilTool.getCarvingPrice(picinfovo.picinfo.area,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice);
 						}
 						if(priceInfo[3] !=null && priceInfo[3] !="")
-							gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+							gross=UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 					}
 					prices.push({"processPrice":totalprice*this.procFeeRatio,"unitGross":gross*this.procFeeRatio});
 				}
@@ -2300,7 +2371,7 @@ var ProductVo=(function(){
 
 	__proto.getMaterialPrice=function(picwidth,picheight,ignoreOther,picinfovo){
 		(ignoreOther===void 0)&& (ignoreOther=false);
-		var prices=UtilTool.getProcessPrice(picwidth,picheight,this.measureUnit,this.unitPrice,0);
+		var prices=UtilTool.getProcessPrice(picwidth,picheight,this.measureUnit,this.unitPrice,0,this.pricePolicy);
 		var allprices=[];
 		var haselectTech=this.getAllSelectedTech();
 		for(var i=0;i < this.procTreeList.length;i++){
@@ -2355,9 +2426,9 @@ var ProductVo=(function(){
 						arr[i].preProc_Price=priceInfo[2];
 						if(arr[i].selectAttachVoList !=null && arr[i].selectAttachVoList.length > 0 && !arr[i].selectAttachVoList[0].is_belongtoClient){
 							if(!UtilTool.isMeasureUnitByNum(arr[i].selectAttachVoList[0].measure_unit))
-								totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0);
+								totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0,this.pricePolicy,0);
 							else if(!ignoreOther)
-							totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].selectAttachVoList[0].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0);
+							totalprice+=UtilTool.getProcessPrice(picwidth,picheight,arr[i].selectAttachVoList[0].measure_unit,arr[i].selectAttachVoList[0].accessory_price,0,this.pricePolicy,0);
 						}
 					}
 					prices.push(totalprice);
@@ -2378,6 +2449,8 @@ var ProductVo=(function(){
 		var haselectTech=this.getAllSelectedTech();
 		var discount=this.getDiscount(PaintOrderModel.instance.getProductTotalPrice(this.manufacturerCode,this.prodCode));
 		if(this.isFixedCustomerRatio)
+			discount=1;
+		if(this.discountPolicy==2)
 			discount=1;
 		for(var i=0;i < this.procTreeList.length;i++){
 			if(this.procTreeList[i].selected){
@@ -2424,28 +2497,23 @@ var ProductVo=(function(){
 						arr[i].preProc_Price=priceInfo[2];
 						if(PaintOrderModel.instance.orderType=="Penyin"){
 							if(OrderConstant.yiXingCutProcess(arr[i].procCode)){
-								totalprice=UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit);
+								totalprice=UtilTool.getYixingPrice(picinfovo.picinfo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight,arr[i].measure_unit,this.pricePolicy,priceInfo[3]);
 								if(priceInfo[3] !=null && priceInfo[3] !="")
-									gross=UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit);
-							}
-							else if(arr[i].procCode=="SPTE10160"){
-								totalprice=UtilTool.getAvgCutPrice(picinfovo,arr[i].baseprice,arr[i].preProc_Price,picwidth,picheight);
-								if(priceInfo[3] !=null && priceInfo[3] !="")
-									gross=UtilTool.getAvgCutPrice(picinfovo,0,priceInfo[3],picwidth,picheight);
+									gross=UtilTool.getYixingPrice(picinfovo.picinfo,0,priceInfo[3],picwidth,picheight,arr[i].measure_unit,this.pricePolicy,0,true);
 							}
 							else if(arr[i].attachmentList.indexOf("SPpymj")>=0){
 								if(OrderConstant.whitePartProcess(arr[i].procCode))
-									totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight);
+									totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.partWhiteUnWhiteRatio,picwidth,picheight,this.pricePolicy);
 								else
-								totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight);
+								totalprice=UtilTool.getPaintingPrice(arr[i].preProc_Price,arr[i].baseprice,picinfovo.picinfo.unwhiteratio,picwidth,picheight,this.pricePolicy);
 								if(priceInfo[3] !=null && priceInfo[3] !=""){
-									gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+									gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0,this.pricePolicy);
 								}
 							}
 							else{
-								totalprice=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice);
+								totalprice=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,arr[i].preProc_Price,arr[i].baseprice,this.pricePolicy,priceInfo[3]);
 								if(priceInfo[3] !=null && priceInfo[3] !="")
-									gross=UtilTool.getProcessPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3],0);
+									gross=UtilTool.getGrossPrice(picwidth,picheight,arr[i].measure_unit,priceInfo[3]);
 							}
 						}
 						else{
@@ -2465,7 +2533,12 @@ var ProductVo=(function(){
 
 	__proto.getProductDiscount=function(callback,caller){
 		if(this.priceLvl1==-1){
-			var params="prodCode="+this.prodCode+"&customerCode="+Userdata.instance.userAccount+"&manufacturerCode="+this.manufacturerCode+"&addressId="+PaintOrderModel.instance.selectAddress.zoneid+"&clientCode="+Userdata.instance.clientCode;
+			var customerCode;
+			if(PaintOrderModel.instance.curOrderCustomer !=null)
+				customerCode=PaintOrderModel.instance.curOrderCustomer.mobileNumber;
+			else
+			customerCode=Userdata.instance.userAccount;
+			var params="prodCode="+this.prodCode+"&customerCode="+customerCode+"&manufacturerCode="+this.manufacturerCode+"&addressId="+PaintOrderModel.instance.selectAddress.zoneid+"&clientCode="+Userdata.instance.clientCode+"&hubOrgCode="+Userdata.instance.hubOrgCode;
 			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/getProdDiscount?webCode=001&"+params,this,function(data){
 				var result=JSON.parse(data);
 				if(!result.hasOwnProperty("status")){
@@ -2617,6 +2690,7 @@ var GameConfig=(function(){
 		reg("script.usercenter.InvoiceManager",InvoiceManager);
 		reg("script.usercenter.AddressEditControl",AddressEditControl);
 		reg("script.usercenter.OrderDetailControl",OrderDetailControl);
+		reg("script.prefabScript.CopyLableController",CopyLableController);
 		reg("script.usercenter.PublicChargeRecordController",PublicChargeRecordController);
 		reg("script.usercenter.OrderPriceSettingController",OrderPriceSettingController);
 		reg("script.usercenter.OrderPriceShareController",OrderPriceShareController);
@@ -2630,7 +2704,7 @@ var GameConfig=(function(){
 	GameConfig.screenMode="none";
 	GameConfig.alignV="top";
 	GameConfig.alignH="left";
-	GameConfig.startScene="usercenter/NewAddressPanel.scene";
+	GameConfig.startScene="usercenter/OrderListItem.scene";
 	GameConfig.sceneRoot="";
 	GameConfig.debug=false;
 	GameConfig.stat=false;
@@ -3120,6 +3194,10 @@ var FactoryInfoVo=(function(){
 		//优先级
 		this.isSelected=true;
 		this.promotion_desc="";
+		//代课充值活动信息
+		this.pricePolicy=0;
+		//1 叠加底价 2 固定底价
+		this.discountPolicy=0;
 		var _$this=this;
 		for(var key in fvo)
 		this[key]=fvo[key];
@@ -3330,7 +3408,6 @@ var CustomVo=(function(){
 var PaintOrderModel=(function(){
 	function PaintOrderModel(){
 		this.curSelectOrderItem=null;
-		this.curSelectCarvingItem=null;
 		this.selectAddress=null;
 		//当前选择的收获地址
 		this.selectFactoryAddress=null;
@@ -3482,8 +3559,7 @@ var PaintOrderModel=(function(){
 				for(var i=0;i < list.length;i++){
 					if(list[i].proc_code==procCode){
 						if(list[i].mat_code==attachVo.accessory_code){
-							if(reslutInfo==null || list[i].unit_procprice > reslutInfo[2])
-								reslutInfo=[list[i].measure_unit,list[i].baseprice,list[i].unit_procprice,list[i].unit_grossmargin];
+							reslutInfo=[list[i].measure_unit,list[i].baseprice,list[i].unit_procprice,list[i].unit_grossmargin];
 							break ;
 						}
 					}
@@ -3578,6 +3654,17 @@ var PaintOrderModel=(function(){
 			}
 		}
 		return 0;
+	}
+
+	__proto.getManuFactureInfo=function(manufacCode){
+		var manuFacList=this.outPutAddr;
+		if(manuFacList !=null){
+			for(var i=0;i < manuFacList.length;i++){
+				if(manuFacList[i].org_code==manufacCode)
+					return manuFacList[i];
+			}
+		}
+		return null;
 	}
 
 	__proto.checkCanSelYixing=function(){
@@ -4689,56 +4776,136 @@ var UtilTool=(function(){
 		return temp;
 	}
 
-	UtilTool.getPaintingPrice=function(unitprice,baseprice,ratio,picwidth,picheight){
-		if(ratio !=NaN)
-			return baseprice+unitprice *ratio *picwidth *picheight;
-		else
-		return baseprice+unitprice *1 *picwidth *picheight;
+	UtilTool.getPaintingPrice=function(unitprice,baseprice,ratio,picwidth,picheight,policy){
+		if(ratio !=NaN){
+			if(policy==1)
+				return baseprice+unitprice *ratio *picwidth *picheight;
+			else
+			return (unitprice *ratio *picwidth *picheight)> baseprice?unitprice *ratio *picwidth *picheight:baseprice;
+		}
+		else{
+			if(policy==1)
+				return baseprice+unitprice *picwidth *picheight;
+			else
+			return (unitprice *picwidth *picheight)> baseprice?unitprice *picwidth *picheight:baseprice;
+		}
 	}
 
-	UtilTool.getProcessPrice=function(picwidth,picheight,unit,unitprice,baseprice){
+	UtilTool.getProcessPrice=function(picwidth,picheight,unit,unitprice,baseprice,pricePolicy,gross_unit){
 		if(unitprice < 0)
 			return 0;
+		var unitTotal=0;
+		var grossTotal=0;
 		if(unit=="周长米"){
 			var perimeter=2 *(picwidth+picheight);
-			return baseprice+unitprice*perimeter;
+			unitTotal=unitprice*perimeter;
+			if(gross_unit !=null && gross_unit !="")
+				grossTotal=gross_unit*perimeter;
 		}
 		else if(unit=="长度米"){
 			var longside=Math.max(picwidth,picheight);
-			return baseprice+unitprice*longside;
+			unitTotal=unitprice*longside;
+			if(gross_unit !=null && gross_unit !="")
+				grossTotal=gross_unit*longside;
 		}
 		else if(unit=="上下米"){
 			var btsum=picwidth+picwidth;
-			return baseprice+unitprice*btsum;
+			unitTotal=unitprice*btsum;
+			if(gross_unit !=null && gross_unit !="")
+				grossTotal=gross_unit*btsum;
 		}
 		else if(unit=="左右米"){
 			var lrsum=picheight+picheight;
-			return baseprice+unitprice*lrsum;
+			unitTotal=unitprice*lrsum;
+			if(gross_unit !=null && gross_unit !="")
+				grossTotal=gross_unit*lrsum;
 		}
 		else if(unit=="宽边米"){
 			var longside=Math.max(picwidth,picheight);
-			return baseprice+unitprice*longside;
+			unitTotal=unitprice*longside;
+			if(gross_unit !=null && gross_unit !="")
+				grossTotal=gross_unit*longside;
 		}
 		else if(unit=="米"){
 			perimeter=2 *(picwidth+picheight);
-			return baseprice+unitprice*perimeter;
+			unitTotal=unitprice*perimeter;
+			if(gross_unit !=null && gross_unit !="")
+				grossTotal=gross_unit*perimeter;
 		}
 		else if(unit=="平方米"){
 			var area=picwidth *picheight;
-			return baseprice+unitprice*area;
+			unitTotal=unitprice*area;
+			if(gross_unit !=null && gross_unit !="")
+				grossTotal=gross_unit*area;
 		}
 		else if(unit=="左边米" || unit=="右边米"){
 			var len=picheight;
-			return baseprice+unitprice*len;
+			unitTotal=unitprice*len;
+			if(gross_unit !=null && gross_unit !="")
+				grossTotal=gross_unit*len;
 		}
 		else if(unit=="上边米" || unit=="下边米"){
 			var len=picwidth;
-			return baseprice+unitprice*len;
+			unitTotal=unitprice*len;
+			if(gross_unit !=null && gross_unit !="")
+				grossTotal=gross_unit*len;
 		}
 		else if(UtilTool.isMeasureUnitByNum(unit)){
 			return unitprice;
 		}
 		else return 0;
+		if(pricePolicy==1)
+			return baseprice+unitTotal;
+		else{
+			return unitTotal+grossTotal > baseprice ? unitTotal:(baseprice-grossTotal);
+		}
+	}
+
+	UtilTool.getGrossPrice=function(picwidth,picheight,unit,unitprice){
+		if(unitprice < 0)
+			return 0;
+		var unitTotal=0;
+		if(unit=="周长米"){
+			var perimeter=2 *(picwidth+picheight);
+			unitTotal=unitprice*perimeter;
+		}
+		else if(unit=="长度米"){
+			var longside=Math.max(picwidth,picheight);
+			unitTotal=unitprice*longside;
+		}
+		else if(unit=="上下米"){
+			var btsum=picwidth+picwidth;
+			unitTotal=unitprice*btsum;
+		}
+		else if(unit=="左右米"){
+			var lrsum=picheight+picheight;
+			unitTotal=unitprice*lrsum;
+		}
+		else if(unit=="宽边米"){
+			var longside=Math.max(picwidth,picheight);
+			unitTotal=unitprice*longside;
+		}
+		else if(unit=="米"){
+			perimeter=2 *(picwidth+picheight);
+			unitTotal=unitprice*perimeter;
+		}
+		else if(unit=="平方米"){
+			var area=picwidth *picheight;
+			unitTotal=unitprice*area;
+		}
+		else if(unit=="左边米" || unit=="右边米"){
+			var len=picheight;
+			unitTotal=unitprice*len;
+		}
+		else if(unit=="上边米" || unit=="下边米"){
+			var len=picwidth;
+			unitTotal=unitprice*len;
+		}
+		else if(UtilTool.isMeasureUnitByNum(unit)){
+			return unitprice;
+		}
+		else return 0;
+		return unitTotal;
 	}
 
 	UtilTool.getMaterialWight=function(picwidth,picheight,unit,unitweight){
@@ -4782,13 +4949,16 @@ var UtilTool=(function(){
 		return baseprice+unitprice *area;
 	}
 
-	UtilTool.getYixingPrice=function(picinfo,basePrice,unitPrice,finalwidth,finalheight,unit){
+	UtilTool.getYixingPrice=function(picinfo,basePrice,unitPrice,finalwidth,finalheight,unit,policy,gross_unit,gross){
+		(gross===void 0)&& (gross=false);
 		if(unit=="切割米"){
 			var linemeter=(picinfo.relatedRoadLength /picinfo.relatedPicWidth)*finalwidth;
 			return basePrice *picinfo.relatedRoadNum+linemeter*unitPrice;
 		}
+		else if(!gross)
+		return UtilTool.getProcessPrice(finalwidth,finalheight,unit,unitPrice,basePrice,policy,gross_unit);
 		else
-		return UtilTool.getProcessPrice(finalwidth,finalheight,unit,unitPrice,basePrice);
+		return UtilTool.getGrossPrice(finalwidth,finalheight,unit,unitPrice);
 	}
 
 	UtilTool.getAvgCutPrice=function(orderitem,basePrice,unitPrice,finalwidth,finalheight){
@@ -4939,7 +5109,7 @@ var UtilTool=(function(){
 	}
 
 	UtilTool.needChooseAttachPic=function(matvo){
-		if(matvo.attachmentList.indexOf("SPzz")>=0 || matvo.attachmentList.indexOf("SPsm")>=0)
+		if(matvo.attachmentList.indexOf("SPzz")>=0 || matvo.attachmentList.indexOf("SPsm")>=0 || matvo.attachmentList.indexOf("SPplt")>=0)
 			return true;
 		else
 		return false;
@@ -5296,6 +5466,8 @@ var CutImageData=(function(){
 		this.maxlength=NaN;
 		this.border=NaN;
 		this.cutLength=[];
+		//可选择的切割长度
+		this.avgCutOrMatCut=0;
 	}
 
 	__class(CutImageData,'model.orderModel.CutImageData');
@@ -5504,7 +5676,7 @@ var HttpRequestUtil=(function(){
 		this.newRequest(url,caller,complete,param,"arraybuffer");
 	}
 
-	//获取订单详情
+	// "http://47.111.13.238:8100/";//"http://dhs3iy.natappfree.cc/";//
 	__getset(1,HttpRequestUtil,'instance',function(){
 		if(HttpRequestUtil._instance==null)
 			HttpRequestUtil._instance=new HttpRequestUtil();
@@ -5522,6 +5694,7 @@ var HttpRequestUtil=(function(){
 	HttpRequestUtil.deleteDirectory="fs/dir/delete?";
 	HttpRequestUtil.getDirectoryList="fs/list?";
 	HttpRequestUtil.deletePic="fs/file/delete?";
+	HttpRequestUtil.updateDirectory="fs/dir/update?";
 	HttpRequestUtil.getChangePwdCode="account/getcode?";
 	HttpRequestUtil.changePwdReqUrl="sys/updatePassword?";
 	HttpRequestUtil.createGroup="sys/registerOrg?";
@@ -5656,6 +5829,7 @@ var HttpRequestUtil=(function(){
 	HttpRequestUtil.deleteQrCodeImg="org/updatePaymentQrCode?";
 	HttpRequestUtil.getDeaultDeliveryList="business/getDeliveryType?";
 	HttpRequestUtil.getOrderDetailById="sys/shareOrder?";
+	HttpRequestUtil.managerServerUrl="http://47.111.13.238:8100/";
 	return HttpRequestUtil;
 })()
 
@@ -5883,7 +6057,7 @@ var Main=(function(){
 			else
 			Laya.init(1920,1080,Laya["WebGL"]);
 		}
-		Laya.stage.scaleMode="fixedwidth";"noscale";
+		Laya.stage.scaleMode="fixedwidth";
 		Laya.stage.screenMode=GameConfig.screenMode;
 		Laya.stage.alignV="top";
 		Laya.stage.alignH="left";
@@ -6289,6 +6463,7 @@ var OrderConstant=(function(){
 	OrderConstant.ATTACH_PEIJIAN_MAT="SPMat";
 	OrderConstant.ATTACH_PJZZ="SPzz";
 	OrderConstant.ATTACH_PJSM="SPsm";
+	OrderConstant.ATTACH_PLT="SPplt";
 	OrderConstant.CUTOFF_H_V="SPpj";
 	OrderConstant.AVERAGE_CUTOFF="SPdfcq";
 	OrderConstant.RIGHTUP_DAKOU="SPDKWZ";
@@ -6335,8 +6510,12 @@ var OrderConstant=(function(){
 	OrderConstant.CUT_HEIGHT_ONLY=1;
 	OrderConstant.CUT_TWO_SIDE=2;
 	OrderConstant.MAX_ORDER_NUMER=100;
+	OrderConstant.PRICE_ADD_ALL=1;
+	OrderConstant.PRICE_FIXED_BASE_PRICE=2;
+	OrderConstant.DISCOUNT_GROSS_MARGIN=1;
+	OrderConstant.DISCOUNT_TOTAL_PRICE=2;
 	__static(OrderConstant,
-	['orderName',function(){return this.orderName={"Penyin":"喷印","Kailiao":"开料","Biaopin":"标品","Dengxiang":"灯箱"};},'OUTPUT_ICON',function(){return this.OUTPUT_ICON=["star.png","circle.png","square.png"];},'OUTPUT_COLOR',function(){return this.OUTPUT_COLOR=["#98FB98","#BBFFFF","#FFE1FF"];}
+	['orderName',function(){return this.orderName={"Penyin":"喷印","Kailiao":"开料","Biaopin":"标品","Dengxiang":"灯箱"};},'OUTPUT_ICON',function(){return this.OUTPUT_ICON=["star.png","circle.png","square.png"];},'OUTPUT_COLOR',function(){return this.OUTPUT_COLOR=["#98FB98","#BBFFFF","#FFE1FF"];},'matCutLength',function(){return this.matCutLength=[100,80,60];}
 	]);
 	return OrderConstant;
 })()
@@ -32925,8 +33104,7 @@ var HttpRequest=(function(_super){
 				http.setRequestHeader(headers[i++],headers[i]);
 			}
 			}else if (!Render.isConchApp){
-			if (!data || (typeof data=='string'))http.setRequestHeader("Content-Type","application/x-www-form-urlencoded");
-			else http.setRequestHeader("Content-Type","application/json");
+			http.setRequestHeader("Content-Type","application/json");
 		}
 		if(Userdata.instance.isLogin){
 			http.setRequestHeader("UserAccount",Userdata.instance.userAccount);
@@ -39186,6 +39364,10 @@ var CbcPreviewController=(function(_super){
 	var __proto=CbcPreviewController.prototype;
 	__proto.onStart=function(){
 		this.uiSkin=this.owner;
+		this.uiSkin.yingxingBtn.selected=true;
+		this.uiSkin.yingxingBtn.on("click",this,this.initCbcDiv,[0]);
+		this.uiSkin.cbcBtn.on("click",this,this.initCbcDiv,[1]);
+		this.uiSkin.yingxingBtn.selected=true;
 		this.uiSkin.waittingPanel.visible=false;
 		this.uiSkin.imgList.itemRender=AICutImageCell;
 		this.uiSkin.imgList.repeatX=4;
@@ -39209,7 +39391,7 @@ var CbcPreviewController=(function(_super){
 		EventCenter.instance.on("BROWER_WINDOW_RESIZE",this,this.onResizeBrower);
 		this.onResizeBrower();
 		EventCenter.instance.on("UPDATE_RELATED_PIC",this,this.updateCbcEffect);
-		this.initCbcDiv();
+		this.initCbcDiv(0);
 	}
 
 	__proto.onResizeBrower=function(){
@@ -39247,15 +39429,20 @@ var CbcPreviewController=(function(_super){
 		this.uiSkin.imgList.refresh();
 	}
 
-	__proto.initCbcDiv=function(){
+	__proto.initCbcDiv=function(type){
+		this.uiSkin.yingxingBtn.selected=type==0;
+		this.uiSkin.cbcBtn.selected=type==1;
 		Browser.window.showCbc(true);
 		var piclist=this.param;
 		var ids=["frontImg","maskImg","backImg"];
 		for(var i=0;i<3;i++){
 			if(piclist[i] !=null && piclist[i] !="" && piclist[i] !="0"){
-				Browser.window.readLocalImg(HttpRequestUtil.biggerPicUrl+piclist[i]+".jpg",ids[i],i==1);
+				if((i==1 && type==1)|| i !=1)
+					Browser.window.readLocalImg(HttpRequestUtil.biggerPicUrl+piclist[i]+".jpg",ids[i],i==1);
 			}
 		}
+		if(type==1)
+			return;
 		if(piclist[3] !=null && piclist[3] !="" && piclist[3] !="0"){
 			Browser.window.setMaskImg(HttpRequestUtil.biggerPicUrl+piclist[3]+".jpg");
 		}
@@ -39588,16 +39775,17 @@ var PicManagerController=(function(_super){
 		var picvo;
 		for(var $each_picvo in DirectoryFileModel.instance.haselectPic){
 			picvo=DirectoryFileModel.instance.haselectPic[$each_picvo];
-			var xdif=Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicWidth-picvo.picPhysicWidth)/DirectoryFileModel.instance.curOperateFile.picPhysicWidth;
-			var ydif=Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicHeight-picvo.picPhysicHeight)/DirectoryFileModel.instance.curOperateFile.picPhysicHeight;
-			if(xdif < 0.01 && ydif < 0.01)
-				originFiles.push(picvo);
+			if((picvo.colorspace).toUpperCase()!="GRAY"){
+				var xdif=Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicWidth-picvo.picPhysicWidth)/DirectoryFileModel.instance.curOperateFile.picPhysicWidth;
+				var ydif=Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicHeight-picvo.picPhysicHeight)/DirectoryFileModel.instance.curOperateFile.picPhysicHeight;
+				if(xdif < 0.01 && ydif < 0.01)
+					originFiles.push(picvo);
+			}
 		}
 		paramData.originfiles=originFiles;
 		ViewManager.instance.openView("RELATED_PIC_CHOOSE_PANEL",false,paramData);
 	}
 
-	// }
 	__proto.stopLast=function(picInfo){
 		var arr=this.uiSkin.picList.cells;
 		for(var i=0;i < arr.length;i++){
@@ -39814,9 +40002,14 @@ var PicManagerController=(function(_super){
 		this.file.style.zIndex=999;
 		Browser.document.body.appendChild(this.file);
 		this.file.onchange=function (e){
+			if(_$this.file==null)
+				return;
 			_$this.fileListData=[];
+			var textFile=null;
 			for(var i=0;i < _$this.file.files.length;i++){
-				if(_$this.file.files[i].type=="image/jpg" || _$this.file.files[i].type=="image/jpeg" || _$this.file.files[i].type=="image/tif" || _$this.file.files[i].type=="image/tiff" || "image/png"){
+				var tempName=_$this.file.files[i].name.split(".");
+				var endfix=tempName[tempName.length-1];
+				if(_$this.file.files[i].type=="image/jpg" || _$this.file.files[i].type=="image/jpeg" || _$this.file.files[i].type=="image/tif" || _$this.file.files[i].type=="image/tiff" || _$this.file.files[i].type=="image/png"){
 					if(!UtilTool.isValidString(_$this.file.files[i].name)){
 						ViewManager.showAlert("图片文件名不能包含特殊字符及表情，请修改后重新上传");
 						return;
@@ -39824,11 +40017,66 @@ var PicManagerController=(function(_super){
 					_$this.file.files[i].progress=0;
 					_$this.fileListData.push(_$this.file.files[i]);
 				}
+				else if(endfix !=null && endfix.toLocaleLowerCase()=="plt"){
+					_$this.file.files[i].progress=0;
+					_$this.fileListData.push(_$this.file.files[i]);
+				}
+				else if(_$this.file.files[i].type=="text/plain"){
+					textFile=_$this.file.files[i];
+				}
 			}
-			WaitingRespond.instance.showWaitingView(1000);
-			ViewManager.instance.openView("VIEW_MYPICPANEL",false,_$this.fileListData);
+			if(textFile !=null)
+				_$this.readInfoText(textFile);
+			else{
+				WaitingRespond.instance.showWaitingView(1000);
+				ViewManager.instance.openView("VIEW_MYPICPANEL",false,_$this.fileListData);
+			}
 		};
 		Browser.window.uploadHandle=this;
+	}
+
+	__proto.readInfoText=function(file){
+		var _$this=this;
+		var reader=new Browser.window.FileReader();
+		reader.onload=function (event){
+			var text=event.target.result;
+			var filename=(file.name).split(".")[0];
+			var infos=[filename,text];
+			_$this.createFolder(infos);
+		}
+		reader.readAsText(file,'utf8');
+	}
+
+	__proto.createFolder=function(folderInfo){
+		if(folderInfo !=null && folderInfo.length > 0){
+			if(folderInfo[0] !=""){
+				var params={"dirId":DirectoryFileModel.instance.curSelectDir.dpath,"dirName":folderInfo[0]};
+				params.outOrderNo=folderInfo[0];
+				params.consigneeInfo=folderInfo[1] !=null?folderInfo[1]:"";
+				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"fs/dir/create?",this,this.onCreateDirSucess,JSON.stringify(params),"post");
+			}
+			else{
+				ViewManager.showAlert("文件夹名字不能为空，请检查配置文件");
+			}
+		}
+	}
+
+	__proto.onCreateDirSucess=function(data){
+		if(this.destroyed)
+			return;
+		var result=JSON.parse(data);
+		if(result.code=="0"){
+			var picinfo=new PicInfoVo(result.data,0);
+			this.onSelectChildFolder(picinfo);
+			if(result.data.expressId !=null && result.data.expressId.toString()!="0"){
+				result.data.id=result.data.expressId;
+				Userdata.instance.addNewAddress(result.data);
+			}
+			if(this.fileListData !=null && this.fileListData.length > 0){
+				WaitingRespond.instance.showWaitingView(1000);
+				ViewManager.instance.openView("VIEW_MYPICPANEL",false,this.fileListData);
+			}
+		}
 	}
 
 	__proto.dragFileToUpload=function(){
@@ -40149,16 +40397,16 @@ var PicManagerController=(function(_super){
 		var file;
 		for(var $each_file in DirectoryFileModel.instance.haselectPic){
 			file=DirectoryFileModel.instance.haselectPic[$each_file];
-			if(file.picClass.toUpperCase()=="TIF" || file.picClass.toUpperCase()=="TIFF"){
+			if(file.picClass.toUpperCase()=="TIF" || file.picClass.toUpperCase()=="TIFF" || file.picClass.toUpperCase()=="PNG" || file.picClass.toUpperCase()=="JPG" || file.picClass.toUpperCase()=="JPEG"){
 				if(!file.hasTifAi)
 					fileId.push(file.fid);
 			}
 		}
 		if(fileId.length <=0){
-			ViewManager.showAlert("未选择tif文件或者tif文件已处理");
+			ViewManager.showAlert("未选择文件或者文件已处理,只能处理JPG/JPEG/TIF/PNG格式的图片。");
 			return;
 		};
-		var post={"fileId":fileId[0]};
+		var post={"fileIdList":fileId};
 		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+HttpRequestUtil.tifAiSetting ,this,this.onTifAiBack,JSON.stringify(post),"post");
 	}
 
@@ -40167,7 +40415,7 @@ var PicManagerController=(function(_super){
 			return;
 		var result=JSON.parse(data);
 		if(result.code=="0"){
-			ViewManager.showAlert("请求处理成功，请等待AI处理完成");
+			ViewManager.showAlert("请求处理成功，请等待AI处理完成，预计10分钟后处理完成。");
 		}
 	}
 
@@ -40907,6 +41155,7 @@ var WriteOffController=(function(_super){
 			price=this.hasSelectedOrder[$each_price];
 			total+=price;
 		}
+		total=parseFloat(total.toFixed(2));
 		if(total==0){
 			ViewManager.showAlert("未选择销账订单");
 			return;
@@ -41471,6 +41720,47 @@ var AddressGroupController=(function(_super){
 })(Script)
 
 
+//class script.prefabScript.CopyLableController extends laya.components.Script
+var CopyLableController=(function(_super){
+	function CopyLableController(){
+		this.uiSkin=null;
+		this.copyBtn=null;
+		CopyLableController.__super.call(this);
+	}
+
+	__class(CopyLableController,'script.prefabScript.CopyLableController',_super);
+	var __proto=CopyLableController.prototype;
+	__proto.onEnable=function(){
+		var _$this=this;
+		this.uiSkin=this.owner;
+		this.copyBtn=this.uiSkin.getChildByName("copyBtn");
+		this.copyBtn.visible=false;
+		var lbl=this.uiSkin.getChildByName("lbl");
+		this.uiSkin.on("mouseover",this,function(){
+			_$this.uiSkin.width=lbl.textField.textWidth+50;
+			Laya.timer.frameOnce(2,this,function(){
+				_$this.copyBtn.x=lbl.textField.textWidth+1;
+				_$this.copyBtn.visible=true;
+			});
+		});
+		this.uiSkin.on("mouseout",this,function(){
+			_$this.copyBtn.visible=false;
+		});
+		this.copyBtn.on("click",this,function(){
+			var dateInput=Browser.document.createElement("input");
+			dateInput.type="text";
+			dateInput.value=lbl.text;
+			Browser.document.body.appendChild(dateInput);
+			dateInput.select();
+			window.document.execCommand('copy');
+			Browser.document.body.removeChild(dateInput);
+		});
+	}
+
+	return CopyLableController;
+})(Script)
+
+
 //class script.usercenter.OrganizeMrgControl extends laya.components.Script
 var OrganizeMrgControl=(function(_super){
 	function OrganizeMrgControl(){
@@ -41590,9 +41880,11 @@ var OrganizeMrgControl=(function(_super){
 		this.clientParam.accessKeySecret=authordata.data.accessKeySecret;
 		this.clientParam.stsToken=authordata.data.securityToken;
 		var json=Laya.loader.getRes("config.json?"+Userdata.instance.configVersion);
-		this.clientParam.endpoint="oss-cn-hangzhou.aliyuncs.com";
+		var arr=json["originPicPicUrl"].split(".");
+		arr.splice(0,1);
+		var endpoint=arr.join(".");
+		this.clientParam.endpoint=endpoint;
 		this.clientParam.bucket=json["bucket"];
-		console.log("oss:"+typeof(Browser.window.OSS));
 		if(typeof(Browser.window.OSS)=="undefined"){
 			/*no*/this.script=Browser.document.createElement("script");
 			/*no*/this.script.src="aliOss.min.js";
@@ -42344,8 +42636,14 @@ var OrderSelectPicController=(function(_super){
 				ViewManager.instance.openView("VIEW_POPUPDIALOG",false,{msg:"下单图片不能超过100个，请分批下单。"});
 				return;
 			}
-			if(PaintOrderModel.instance.orderType=="Penyin")
-				EventCenter.instance.event("SHOW_CONTENT_PANEL",[SetMaterialPanelUI,0]);
+			if(PaintOrderModel.instance.orderType=="Penyin"){
+				if(DirectoryFileModel.instance.curSelectDir !=null)
+					var add=Userdata.instance.getAddrById(DirectoryFileModel.instance.curSelectDir.expressId);
+				if(add==null || add.id==PaintOrderModel.instance.selectAddress.id)
+					EventCenter.instance.event("SHOW_CONTENT_PANEL",[SetMaterialPanelUI,0]);
+				else if(add !=null)
+				EventCenter.instance.event("SHOW_CONTENT_PANEL",[OrderTypePanelUI,0,_$this.curCustomer]);
+			}
 			else
 			EventCenter.instance.event("SHOW_CONTENT_PANEL",[LailiaoOrderPanelUI,0]);
 		});
@@ -42362,6 +42660,7 @@ var OrderSelectPicController=(function(_super){
 		this.initFileOpen();
 		EventCenter.instance.on("SELECT_FOLDER",this,this.onSelectChildFolder);
 		EventCenter.instance.on("UPDATE_FILE_LIST",this,this.getFileList);
+		EventCenter.instance.on("UPLOAD_FILE_SUCESS",this,this.uploadFileSucess);
 		EventCenter.instance.on("SELECT_PIC_ORDER",this,this.seletPicToOrder);
 		EventCenter.instance.on("BROWER_WINDOW_RESIZE",this,this.onResizeBrower);
 		EventCenter.instance.on("START_SELECT_YIXING_PIC",this,this.showRelatedPanel);
@@ -42419,10 +42718,12 @@ var OrderSelectPicController=(function(_super){
 		var picvo;
 		for(var $each_picvo in DirectoryFileModel.instance.haselectPic){
 			picvo=DirectoryFileModel.instance.haselectPic[$each_picvo];
-			var xdif=Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicWidth-picvo.picPhysicWidth)/DirectoryFileModel.instance.curOperateFile.picPhysicWidth;
-			var ydif=Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicHeight-picvo.picPhysicHeight)/DirectoryFileModel.instance.curOperateFile.picPhysicHeight;
-			if(xdif < 0.01 && ydif < 0.01)
-				originFiles.push(picvo);
+			if((picvo.colorspace).toUpperCase()!="GRAY"){
+				var xdif=Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicWidth-picvo.picPhysicWidth)/DirectoryFileModel.instance.curOperateFile.picPhysicWidth;
+				var ydif=Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicHeight-picvo.picPhysicHeight)/DirectoryFileModel.instance.curOperateFile.picPhysicHeight;
+				if(xdif < 0.01 && ydif < 0.01)
+					originFiles.push(picvo);
+			}
 		}
 		paramData.originfiles=originFiles;
 		ViewManager.instance.openView("RELATED_PIC_CHOOSE_PANEL",false,paramData);
@@ -42514,6 +42815,8 @@ var OrderSelectPicController=(function(_super){
 	}
 
 	__proto.onGetLeftCapacitBack=function(data){
+		if(this.destroyed)
+			return;
 		var result=JSON.parse(data);
 		if(this.uiSkin==null || this.uiSkin.destroyed)
 			return;
@@ -42628,9 +42931,14 @@ var OrderSelectPicController=(function(_super){
 		this.file.style.zIndex=999;
 		Browser.document.body.appendChild(this.file);
 		this.file.onchange=function (e){
+			if(_$this.file==null)
+				return;
 			_$this.fileListData=[];
+			var textFile=null;
 			for(var i=0;i < _$this.file.files.length;i++){
-				if(_$this.file.files[i].type=="image/jpg" || _$this.file.files[i].type=="image/jpeg" || _$this.file.files[i].type=="image/tif" || _$this.file.files[i].type=="image/tiff" || "image/png"){
+				var tempName=_$this.file.files[i].name.split(".");
+				var endfix=tempName[tempName.length-1];
+				if(_$this.file.files[i].type=="image/jpg" || _$this.file.files[i].type=="image/jpeg" || _$this.file.files[i].type=="image/tif" || _$this.file.files[i].type=="image/tiff" || _$this.file.files[i].type=="image/png"){
 					if(!UtilTool.isValidString(_$this.file.files[i].name)){
 						ViewManager.showAlert("图片文件名不能包含特殊字符及表情，请修改后重新上传");
 						return;
@@ -42638,11 +42946,66 @@ var OrderSelectPicController=(function(_super){
 					_$this.file.files[i].progress=0;
 					_$this.fileListData.push(_$this.file.files[i]);
 				}
+				else if(endfix !=null && endfix.toLocaleLowerCase()=="plt"){
+					_$this.file.files[i].progress=0;
+					_$this.fileListData.push(_$this.file.files[i]);
+				}
+				else if(_$this.file.files[i].type=="text/plain"){
+					textFile=_$this.file.files[i];
+				}
 			}
-			WaitingRespond.instance.showWaitingView(1000);
-			ViewManager.instance.openView("VIEW_MYPICPANEL",false,_$this.fileListData);
+			if(textFile !=null)
+				_$this.readInfoText(textFile);
+			else{
+				WaitingRespond.instance.showWaitingView(1000);
+				ViewManager.instance.openView("VIEW_MYPICPANEL",false,_$this.fileListData);
+			}
 		};
 		Browser.window.uploadHandle=this;
+	}
+
+	__proto.readInfoText=function(file){
+		var _$this=this;
+		var reader=new Browser.window.FileReader();
+		reader.onload=function (event){
+			var text=event.target.result;
+			var filename=(file.name).split(".")[0];
+			var infos=[filename,text];
+			_$this.createFolder(infos);
+		}
+		reader.readAsText(file,'utf8');
+	}
+
+	__proto.createFolder=function(folderInfo){
+		if(folderInfo !=null && folderInfo.length > 0){
+			if(folderInfo[0] !=""){
+				var params={"dirId":DirectoryFileModel.instance.curSelectDir.dpath,"dirName":folderInfo[0]};
+				params.outOrderNo=folderInfo[0];
+				params.consigneeInfo=folderInfo[1] !=null?folderInfo[1]:"";
+				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"fs/dir/create?",this,this.onCreateDirSucess,JSON.stringify(params),"post");
+			}
+			else{
+				ViewManager.showAlert("文件夹名字不能为空，请检查配置文件");
+			}
+		}
+	}
+
+	__proto.onCreateDirSucess=function(data){
+		if(this.destroyed)
+			return;
+		var result=JSON.parse(data);
+		if(result.code=="0"){
+			var picinfo=new PicInfoVo(result.data,0);
+			this.onSelectChildFolder(picinfo);
+			if(result.data.expressId !=null && result.data.expressId.toString()!="0"){
+				result.data.id=result.data.expressId;
+				Userdata.instance.addNewAddress(result.data);
+			}
+			if(this.fileListData !=null && this.fileListData.length > 0){
+				WaitingRespond.instance.showWaitingView(1000);
+				ViewManager.instance.openView("VIEW_MYPICPANEL",false,this.fileListData);
+			}
+		}
 	}
 
 	__proto.dragFileToUpload=function(){
@@ -42718,7 +43081,7 @@ var OrderSelectPicController=(function(_super){
 	__proto.seletPicToOrder=function(data){
 		var fvo=data[0];
 		if(UtilTool.checkFileIsImg(fvo)&& fvo.picPhysicWidth !=0){
-			var hasfic=DirectoryFileModel.instance.haselectPic.hasOwnProperty(fvo.fid)
+			var hasfic=DirectoryFileModel.instance.haselectPic.hasOwnProperty(fvo.fid);
 			if(hasfic){
 				delete DirectoryFileModel.instance.haselectPic[fvo.fid];
 			}
@@ -42794,6 +43157,24 @@ var OrderSelectPicController=(function(_super){
 		}
 		DirectoryFileModel.instance.selectFolders=[];
 		this.updateSelectFolderNum();
+		if(DirectoryFileModel.instance.hasUnDealPic()){
+		}
+		else{
+			Laya.timer.clear(this,this.refreshFileList);
+		}
+	}
+
+	__proto.uploadFileSucess=function(){
+		this.autoFreshTime=0;
+		this.getFileList();
+		Laya.timer.loop(2000,this,this.refreshFileList);
+	}
+
+	__proto.refreshFileList=function(){
+		if(this.autoFreshTime > 10)
+			Laya.timer.clear(this,this.refreshFileList);
+		this.autoFreshTime++;
+		this.getFileList();
 	}
 
 	__proto.onBackToMain=function(){
@@ -42837,6 +43218,7 @@ var OrderSelectPicController=(function(_super){
 		EventCenter.instance.off("UPDATE_SELECT_FOLDER",this,this.updateSelectFolderNum);
 		EventCenter.instance.off("CREATE_FOLDER_SUCESS",this,this.onCreateDirBack);
 		EventCenter.instance.off("SELECT_CUSTOMER",this,this.onSelectCustomer);
+		Laya.timer.clear(this,this.refreshFileList);
 		EventCenter.instance.off("STOP_SELECT_RELATE_PIC",this,this.stopSelectRelate);
 		Browser.document.body.removeChild(this.file);
 		this.file=null;
@@ -42936,16 +43318,16 @@ var OrderSelectPicController=(function(_super){
 		var file;
 		for(var $each_file in DirectoryFileModel.instance.haselectPic){
 			file=DirectoryFileModel.instance.haselectPic[$each_file];
-			if(file.picClass.toUpperCase()=="TIF" || file.picClass.toUpperCase()=="TIFF"){
+			if(file.picClass.toUpperCase()=="TIF" || file.picClass.toUpperCase()=="TIFF" || file.picClass.toUpperCase()=="PNG" || file.picClass.toUpperCase()=="JPG" || file.picClass.toUpperCase()=="JPEG"){
 				if(!file.hasTifAi)
 					fileId.push(file.fid);
 			}
 		}
 		if(fileId.length <=0){
-			ViewManager.showAlert("未选择tif文件或者tif文件已处理");
+			ViewManager.showAlert("未选择文件或者文件已处理,只能处理JPG/JPEG/TIF/PNG格式的图片。");
 			return;
 		};
-		var post={"fileId":fileId[0]};
+		var post={"fileIdList":fileId};
 		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+HttpRequestUtil.tifAiSetting ,this,this.onTifAiBack,JSON.stringify(post),"post");
 	}
 
@@ -42954,7 +43336,7 @@ var OrderSelectPicController=(function(_super){
 			return;
 		var result=JSON.parse(data);
 		if(result.code=="0"){
-			ViewManager.showAlert("请求处理成功，请等待AI处理完成");
+			ViewManager.showAlert("请求处理成功，请等待AI处理完成，预计10分钟后处理完成。");
 		}
 	}
 
@@ -44866,10 +45248,12 @@ var MyOrderControl=(function(_super){
 			var offset=0;
 			this.dateInput.style.width=scaleNum *222;
 			this.dateInput.style.height=scaleNum *44;
+			this.dateInput.style.borderWidth=scaleNum*2;
 			this.dateInput.style.fontSize=24*scaleNum;
 			this.dateInput2.style.fontSize=24*scaleNum;
 			this.dateInput2.style.width=scaleNum *222;
 			this.dateInput2.style.height=scaleNum *44;
+			this.dateInput2.style.borderWidth=scaleNum*2;
 			this.dateInput.style.top=(pt.y-121)*scaleNum+"px";
 			this.dateInput.style.left=(pt.x+65)*scaleNum+"px";
 			this.dateInput2.style.top=(pt.y-121)*scaleNum+"px";
@@ -45050,13 +45434,22 @@ var MyOrderControl=(function(_super){
 			}
 		}
 		this.uiSkin.exportExcel.disabled=true;
-		this.exportExcelData();
+		this.base64Arr=[]
+		this.getAllImgBase64();
 	}
 
+	//exportExcelData();
 	__proto.getAllImgBase64=function(){
 		if(this.picList.length > 0){
-			Browser.window.getImgBase64(this.picList[0],this.getImageBase64Back);
-			this.picList.splice(0,1);
+			if(this.picList[0] !=""){
+				Browser.window.getImgBase64(this.picList[0],this.getImageBase64Back);
+				this.picList.splice(0,1);
+			}
+			else{
+				this.picList.splice(0,1);
+				this.base64Arr.push("");
+				this.getAllImgBase64();
+			}
 		}
 		else{
 			for(var i=0;i < this.base64Arr.length;i++){
@@ -45178,10 +45571,13 @@ var InputCutNumControl=(function(_super){
 		this.uiSkin.cancelBtn.on("click",this,this.closeScene);
 		var maxcutwidth=curmat.materialWidth-2;
 		var maxcutlength=curmat.materialLength-2;
+		this.uiSkin.cutTypeRadio.selectedIndex=0;
+		this.uiSkin.cutTypeRadio.on("change",this,this.onChangeCutType);
 		this.uiSkin.maxtips.text="（单份最大裁切宽度："+maxcutwidth+"cm）";
 		if(PaintOrderModel.instance.curSelectOrderItem !=null){
 			var cutdata=this.getCutData(PaintOrderModel.instance.curSelectOrderItem,curmat);
-			arr.push(cutdata);
+			if(cutdata !=null)
+				arr.push(cutdata);
 		}
 		else{
 			var batchlist=PaintOrderModel.instance.batchChangeMatItems;
@@ -45199,6 +45595,18 @@ var InputCutNumControl=(function(_super){
 	}
 
 	//uiSkin.inputnum.on(Event.INPUT,this,onCutNumChange);
+	__proto.onChangeCutType=function(){
+		var cuttype=this.uiSkin.cutTypeRadio.selectedIndex;
+		var arr=this.uiSkin.productlist.array;
+		for(var i=0;i < arr.length;i++){
+			arr[i].avgCutOrMatCut=cuttype;
+			this.setCutLength(arr[i],cuttype);
+			if(arr[i].orderitemvo.cuttype !=2)
+				arr[i].orderitemvo.cuttype=0;
+		}
+		this.uiSkin.productlist.array=arr;
+	}
+
 	__proto.getCutData=function(picorderItem,productVo){
 		var cutdata=new CutImageData();
 		cutdata.finalWidth=picorderItem.finalWidth;
@@ -45243,65 +45651,75 @@ var InputCutNumControl=(function(_super){
 			cutdata.orderitemvo.cuttype=2;
 		}
 		else return null;
+		this.setCutLength(cutdata,0);
+		return cutdata;
+	}
+
+	__proto.setCutLength=function(cutdata,cuttype){
 		if(cutdata.orderitemvo.cutDirect==0 || cutdata.orderitemvo.cutDirect==2){
-			cutdata.orderitemvo.vCutnum=Math.ceil((picorderItem.finalWidth+cutdata.border)/cutdata.maxwidth);
+			var eachcutlen=cutdata.maxwidth;
+			if(cuttype==1)
+				eachcutlen=OrderConstant.matCutLength[0];
+			cutdata.orderitemvo.vCutnum=Math.ceil((cutdata.finalWidth+cutdata.border)/eachcutlen);
 			if(cutdata.orderitemvo.vCutnum < 2)
 				cutdata.orderitemvo.vCutnum=2;
 			cutdata.orderitemvo.vEachCutLength=[];
-			if(cutdata.orderitemvo.cuttype==2){
-				var cutlen=cutdata.maxwidth;
+			if(cutdata.orderitemvo.cuttype==2 || cuttype==1){
 				for(var j=0;j < cutdata.orderitemvo.vCutnum;j++){
 					if(j < cutdata.orderitemvo.vCutnum-1)
-						cutdata.orderitemvo.vEachCutLength.push(cutlen);
+						cutdata.orderitemvo.vEachCutLength.push(eachcutlen);
 					else
-					cutdata.orderitemvo.vEachCutLength.push(picorderItem.finalWidth+cutdata.border-cutlen *(cutdata.orderitemvo.vCutnum-1));
+					cutdata.orderitemvo.vEachCutLength.push(cutdata.finalWidth+cutdata.border-eachcutlen *(cutdata.orderitemvo.vCutnum-1));
 				}
 			}
 			else{
-				cutlen=(picorderItem.finalWidth+cutdata.border)/cutdata.orderitemvo.vCutnum;
-				cutlen=parseFloat(cutlen.toFixed(2));
+				eachcutlen=(cutdata.finalWidth+cutdata.border)/cutdata.orderitemvo.vCutnum;
+				eachcutlen=parseFloat(eachcutlen.toFixed(2));
 				for(var j=0;j < cutdata.orderitemvo.vCutnum;j++){
-					cutdata.orderitemvo.vEachCutLength.push(cutlen);
+					cutdata.orderitemvo.vEachCutLength.push(eachcutlen);
 				}
 			}
 		}
 		else if(cutdata.orderitemvo.cutDirect==1 || cutdata.orderitemvo.cutDirect==2){
-			cutdata.orderitemvo.hCutnum=Math.ceil((picorderItem.finalHeight+cutdata.border)/cutdata.maxwidth);
+			eachcutlen=cutdata.maxwidth;
+			if(cuttype==1)
+				eachcutlen=OrderConstant.matCutLength[0];
+			cutdata.orderitemvo.hCutnum=Math.ceil((cutdata.finalHeight+cutdata.border)/eachcutlen);
 			if(cutdata.orderitemvo.hCutnum < 2)
 				cutdata.orderitemvo.hCutnum=2;
 			cutdata.orderitemvo.hEachCutLength=[];
-			if(cutdata.orderitemvo.cuttype==2){
-				var cutlen=cutdata.maxwidth;
+			if(cutdata.orderitemvo.cuttype==2 || cuttype==1){
 				for(var j=0;j < cutdata.orderitemvo.hCutnum;j++){
 					if(j < cutdata.orderitemvo.hCutnum-1)
-						cutdata.orderitemvo.hEachCutLength.push(cutlen);
+						cutdata.orderitemvo.hEachCutLength.push(eachcutlen);
 					else
-					cutdata.orderitemvo.hEachCutLength.push(picorderItem.finalHeight+cutdata.border-cutlen *(cutdata.orderitemvo.hCutnum-1));
+					cutdata.orderitemvo.hEachCutLength.push(cutdata.finalHeight+cutdata.border-eachcutlen *(cutdata.orderitemvo.hCutnum-1));
 				}
 			}
 			else{
-				var cutlen=(picorderItem.finalHeight+cutdata.border)/cutdata.orderitemvo.hCutnum;
-				cutlen=parseFloat(cutlen.toFixed(2));
+				eachcutlen=(cutdata.finalHeight+cutdata.border)/cutdata.orderitemvo.hCutnum;
+				eachcutlen=parseFloat(eachcutlen.toFixed(2));
 				for(var j=0;j < cutdata.orderitemvo.hCutnum;j++){
 					if(j < cutdata.orderitemvo.hCutnum-1)
-						cutdata.orderitemvo.hEachCutLength.push(cutlen);
+						cutdata.orderitemvo.hEachCutLength.push(eachcutlen);
 				}
 			}
 		}
 		if(cutdata.orderitemvo.cuttype==2){
-			cutdata.orderitemvo.hCutnum=Math.ceil((picorderItem.finalHeight+cutdata.border)/cutdata.maxlength);
+			eachcutlen=cutdata.maxlength;
+			if(cuttype==1)
+				eachcutlen=OrderConstant.matCutLength[0];
+			cutdata.orderitemvo.hCutnum=Math.ceil((cutdata.finalHeight+cutdata.border)/eachcutlen);
 			if(cutdata.orderitemvo.hCutnum < 2)
 				cutdata.orderitemvo.hCutnum=2;
-			var cutlen=cutdata.maxlength;
 			cutdata.orderitemvo.hEachCutLength=[];
 			for(var j=0;j < cutdata.orderitemvo.hCutnum;j++){
 				if(j < cutdata.orderitemvo.hCutnum-1)
-					cutdata.orderitemvo.hEachCutLength.push(cutlen);
+					cutdata.orderitemvo.hEachCutLength.push(eachcutlen);
 				else
-				cutdata.orderitemvo.hEachCutLength.push(picorderItem.finalHeight+cutdata.border-cutlen *(cutdata.orderitemvo.hCutnum-1));
+				cutdata.orderitemvo.hEachCutLength.push(cutdata.finalHeight+cutdata.border-eachcutlen *(cutdata.orderitemvo.hCutnum-1));
 			}
 		}
-		return cutdata;
 	}
 
 	__proto.onResizeBrower=function(){
@@ -45352,7 +45770,15 @@ var InputCutNumControl=(function(_super){
 		var hasUnSameLength=false;
 		var curmat=PaintOrderModel.instance.curSelectMat;
 		for(var j=0;j < horiCut.length;j++){
+			if(horiCut[j] < 0){
+				ViewManager.showAlert("请检查切割后每块板子的大小,不能是负数");
+				return false;
+			}
 			for(var i=0;i < vertCut.length;i++){
+				if(vertCut[i] < 0){
+					ViewManager.showAlert("请检查切割后每块板子的大小,不能是负数");
+					return false;
+				}
 				if(Math.min(horiCut[j],vertCut[i])> (curmat.materialWidth-2)|| Math.max(horiCut[j],vertCut[i])> (curmat.materialLength-2)){
 					ViewManager.showAlert("请检查切割后每块板子的大小，短边不能大于"+(curmat.materialWidth-2)+"cm，"+"长边不能大于"+(curmat.materialLength-2)+"cm");
 					return false;
@@ -45785,6 +46211,9 @@ var ChooseDeliveryTimeControl=(function(_super){
 			if(this.orderDatas[i].isUrgent==1 || this.orderDatas[i].deliveryDate !=null){
 				deldiscount=this.orderDatas[i].discount;
 			}
+			if(this.orderDatas[i].discountType==2)
+				ordermoney=disoucntprocessPrice *deldiscount+materialPrice*deldiscount;
+			else
 			ordermoney=disoucntprocessPrice *deldiscount+materialPrice;
 			this.orderDatas[i].matCost=this.orderDatas[i].one_mat_cost *this.orderDatas[i].itemNumber;
 			this.orderDatas[i].matCost=this.orderDatas[i].matCost.toFixed(2);
@@ -45840,7 +46269,7 @@ var ChooseDeliveryTimeControl=(function(_super){
 			searchzoneid=PaintOrderModel.instance.finalOrderData[i].addressId;
 			break ;
 		}
-		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/manufacturers?"+"addr_id="+searchzoneid+"&manufacturer_type=喷印输出中心"+"&client_code="+Userdata.instance.clientCode,this,this.onGetOutPutAddress,null,null);
+		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/manufacturers?"+"addr_id="+searchzoneid+"&manufacturer_type=喷印输出中心"+"&client_code="+Userdata.instance.clientCode+"&hubOrgCode="+Userdata.instance.hubOrgCode,this,this.onGetOutPutAddress,null,null);
 	}
 
 	__proto.onGetOutPutAddress=function(data){
@@ -45998,6 +46427,8 @@ var ChooseDeliveryTimeControl=(function(_super){
 						orderdata.lefttime=150;
 					}
 					for(var j=0;j < alldates[i].deliveryDateList.length;j++){
+						if(orderdata.fixedDiscount)
+							alldates[i].deliveryDateList[j].discount=1;
 						if(alldates[i].deliveryDateList[j].urgent==false){
 							if(alldates[i].deliveryDateList[j].discount==0)
 								alldates[i].deliveryDateList[j].discount=1;
@@ -46083,6 +46514,9 @@ var ChooseDeliveryTimeControl=(function(_super){
 				if(this.orderDatas[i].isUrgent==1 || this.orderDatas[i].deliveryDate !=null){
 					deldiscount=itemlist[j].discount;
 				}
+				if(this.orderDatas[i].discountType==2)
+					ordermoney=disoucntprocessPrice *deldiscount+materialPrice*deldiscount;
+				else
 				ordermoney=disoucntprocessPrice *deldiscount+materialPrice;
 				ordermoney=parseFloat(ordermoney.toFixed(1));
 				itemlist[j].actualAmount=ordermoney.toString();
@@ -47525,7 +47959,7 @@ var OrderTypeChooseController=(function(_super){
 				ViewManager.showAlert("请先添加收货地址");
 				return;
 			}
-			if(PaintOrderModel.instance.outPutAddr.length <=0){
+			if(PaintOrderModel.instance.outPutAddr !=null && PaintOrderModel.instance.outPutAddr.length <=0){
 				ViewManager.showAlert("您当前的收货地址没有可服务的输出中心，请选择其他收货地址");
 				return;
 			}
@@ -47598,8 +48032,19 @@ var OrderTypeChooseController=(function(_super){
 		})
 		EventCenter.instance.on("SELECT_ORDER_ADDRESS",this,this.onSelectedSelfAddress);
 		if(this.customer==null || this.customer.id=="0"){
-			if(Userdata.instance.getDefaultAddress()!=null){
-				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/manufacturers?"+"addr_id="+Userdata.instance.getDefaultAddress().zoneid+"&manufacturer_type=喷印输出中心"+"&client_code="+Userdata.instance.clientCode,this,this.onGetOutPutAddress,null,null);
+			var add;
+			if(DirectoryFileModel.instance.curSelectDir !=null && DirectoryFileModel.instance.curSelectDir.expressId !=null){
+				add=Userdata.instance.getAddrById(DirectoryFileModel.instance.curSelectDir.expressId);
+				if(add !=null){
+					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/manufacturers?"+"addr_id="+add.zoneid+"&manufacturer_type=喷印输出中心"+"&client_code="+Userdata.instance.clientCode+"&hubOrgCode="+Userdata.instance.hubOrgCode,this,this.onGetOutPutAddress,null,null);
+					this.uiSkin.myaddresstxt.text=add.addressDetail;
+					this.uiSkin.myaddresstxt.width=this.uiSkin.myaddresstxt.textWidth;
+					this.uiSkin.addbox.refresh();
+					PaintOrderModel.instance.selectAddress=add;
+				}
+			}
+			if(add==null && Userdata.instance.getDefaultAddress()!=null){
+				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/manufacturers?"+"addr_id="+Userdata.instance.getDefaultAddress().zoneid+"&manufacturer_type=喷印输出中心"+"&client_code="+Userdata.instance.clientCode+"&hubOrgCode="+Userdata.instance.hubOrgCode,this,this.onGetOutPutAddress,null,null);
 				this.uiSkin.myaddresstxt.text=Userdata.instance.getDefaultAddress().addressDetail;
 				this.uiSkin.myaddresstxt.width=this.uiSkin.myaddresstxt.textWidth;
 				this.uiSkin.addbox.refresh();
@@ -47629,7 +48074,7 @@ var OrderTypeChooseController=(function(_super){
 				this.uiSkin.myaddresstxt.text=addressList[0].addressDetail;
 				this.uiSkin.myaddresstxt.width=this.uiSkin.myaddresstxt.textWidth;
 				this.uiSkin.addbox.refresh();
-				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/manufacturers?"+"addr_id="+PaintOrderModel.instance.selectAddress.zoneid+"&manufacturer_type=喷印输出中心"+"&client_code="+Userdata.instance.clientCode,this,this.onGetOutPutAddress,null,null);
+				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/manufacturers?"+"addr_id="+PaintOrderModel.instance.selectAddress.zoneid+"&manufacturer_type=喷印输出中心"+"&client_code="+Userdata.instance.clientCode+"&hubOrgCode="+Userdata.instance.hubOrgCode,this,this.onGetOutPutAddress,null,null);
 			}
 		}
 	}
@@ -47696,7 +48141,7 @@ var OrderTypeChooseController=(function(_super){
 			if(customvo !=null && PaintOrderModel.instance.selectAddress.customerId==customvo.id)
 				this.customer=customvo;
 			PaintOrderModel.instance.curOrderCustomer=this.customer;
-			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/manufacturers?"+"addr_id="+PaintOrderModel.instance.selectAddress.zoneid+"&manufacturer_type=喷印输出中心"+"&client_code="+Userdata.instance.clientCode,this,this.onGetOutPutAddress,null,null);
+			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/manufacturers?"+"addr_id="+PaintOrderModel.instance.selectAddress.zoneid+"&manufacturer_type=喷印输出中心"+"&client_code="+Userdata.instance.clientCode+"&hubOrgCode="+Userdata.instance.hubOrgCode,this,this.onGetOutPutAddress,null,null);
 		}
 	}
 
@@ -48173,7 +48618,7 @@ var SelectPicControl=(function(_super){
 
 	__proto.seletPicToOrder=function(data){
 		var fvo=data[0];
-		if(!UtilTool.checkFileIsImg(fvo)|| fvo.picPhysicWidth==0)
+		if((!UtilTool.checkFileIsImg(fvo)|| fvo.picPhysicWidth==0)&& fvo.picClass.toLocaleLowerCase()!="plt")
 			return;
 		if((this.param instanceof model.orderModel.MaterialItemVo )){
 			if((this.param).attchFileId==fvo.fid){
@@ -48186,7 +48631,7 @@ var SelectPicControl=(function(_super){
 			else{
 				if(PaintOrderModel.instance.curSelectOrderItem !=null)
 					var picinfo=PaintOrderModel.instance.curSelectOrderItem.ordervo.picinfo;
-				if(picinfo !=null){
+				if(picinfo !=null && fvo.picClass.toLocaleLowerCase()!="plt"){
 					var xdif=Math.abs(picinfo.picPhysicWidth-fvo.picPhysicWidth)/picinfo.picPhysicWidth;
 					var ydif=Math.abs(picinfo.picPhysicHeight-fvo.picPhysicHeight)/picinfo.picPhysicHeight;
 					if(xdif >0.01 || ydif > 0.01){
@@ -48552,15 +48997,16 @@ var OrderPriceShareController=(function(_super){
 		this.uiSkin=this.owner;
 		this.uiSkin.orderoanel.vScrollBarSkin="";
 		this.uiSkin.mainpanel.hScrollBarSkin="";
-		this.uiSkin.height=Browser.clientHeight *1920/Browser.clientWidth;
 		this.uiSkin.orderSn.text=this.param.id;
 		this.uiSkin.qrCodeImg.skin=this.param.qrCode;
 		this.uiSkin.qrCodeImg.on("loaded",this,this.onLoadedImg);
 		if(typeof(Browser.window.orientation)!="undefined"){
 			this.uiSkin.orderbox.itemRender=OrderPriceSharePhoneItem;
 		}
-		else
-		this.uiSkin.orderbox.itemRender=OrderPriceShareItem;
+		else{
+			this.uiSkin.orderbox.itemRender=OrderPriceShareItem;
+			this.uiSkin.height=Browser.clientHeight *1920/Browser.clientWidth;
+		}
 		this.uiSkin.orderbox.repeatX=1;
 		this.uiSkin.orderbox.spaceY=2;
 		this.uiSkin.orderbox.renderHandler=new Handler(this,this.updateOrderList);
@@ -48621,7 +49067,11 @@ var OrderPriceShareController=(function(_super){
 	}
 
 	__proto.onResizeBrower=function(){
-		this.uiSkin.height=Browser.clientHeight *1920/Browser.clientWidth;
+		if(typeof(Browser.window.orientation)!="undefined"){
+		}
+		else{
+			this.uiSkin.height=Browser.clientHeight *1920/Browser.clientWidth;
+		}
 	}
 
 	__proto.sortProduct=function(a,b){
@@ -48700,6 +49150,7 @@ var PaintOrderSettingController=(function(_super){
 		EventCenter.instance.on("BATCH_CHANGE_PRODUCT_NUM",this,this.changeProductNum);
 		this.resetOrderInfo();
 		this.updateLblPos(Userdata.instance.shrinkState);
+		this.uiSkin.unitpricelbl.visible=false;
 		if(PaintOrderModel.instance.selectAddress.customerId !="0"){
 			this.uiSkin.curCustomer.text="当前客户："+PaintOrderModel.instance.selectAddress.customerName;
 			this.uiSkin.curCustomer.visible=true;
@@ -48787,7 +49238,7 @@ var PaintOrderSettingController=(function(_super){
 		var copy=1;
 		total=parseFloat(total.toFixed(1));
 		total=total *copy;
-		this.uiSkin.textTotalPrice.text=nodiscountTotal.toFixed(1);
+		this.uiSkin.textTotalPrice.text=total.toFixed(1);
 		this.uiSkin.textDiscount.text=discountTotal.toFixed(1);
 		this.uiSkin.textPayPrice.text=total.toFixed(1);
 		if(Userdata.instance.isHidePrice()){
@@ -48886,6 +49337,7 @@ var PaintOrderSettingController=(function(_super){
 			Userdata.instance.companyShort=result.data.shortName;
 			Userdata.instance.founderPhone=result.data.founderMobileNumber;
 			Userdata.instance.isVipCompany=result.vip=="1";
+			Userdata.instance.hubOrgCode=result.data.hubOrgCode;
 		}
 	}
 
@@ -48904,6 +49356,7 @@ var PaintOrderSettingController=(function(_super){
 					Userdata.instance.company=result.data.name;
 					Userdata.instance.companyShort=result.data.shortName;
 					Userdata.instance.founderPhone=result.data.founderMobileNumber;
+					Userdata.instance.hubOrgCode=result.data.hubOrgCode;
 				}
 				_$this.onOrderPaint();
 			}
@@ -49044,6 +49497,8 @@ var PaintOrderSettingController=(function(_super){
 				orderdata.userCode=Userdata.instance.userAccount;
 				orderdata.userOrgCode=Userdata.instance.founderPhone;
 				orderdata.customerId=PaintOrderModel.instance.selectAddress.customerId.toString();
+				if(DirectoryFileModel.instance.curSelectDir !=null)
+					orderdata.outOrderNo=DirectoryFileModel.instance.curSelectDir.outOrderNo;
 				orderdata.addressId=PaintOrderModel.instance.selectAddress.zoneid;
 				orderdata.clientVersion=Userdata.instance.version;
 				orderdata.orderAmount=0;
@@ -49532,6 +49987,8 @@ var AddressEditControl=(function(_super){
 		this.httpUrl=null;
 		this.customer=null;
 		this.deliveryList=null;
+		this.outOrderNo=null;
+		this.dirId=null;
 		AddressEditControl.__super.call(this);
 	}
 
@@ -49542,6 +49999,8 @@ var AddressEditControl=(function(_super){
 		this.uiSkin=this.owner;
 		this.httpUrl=this.param.url;
 		this.customer=this.param.customer;
+		this.outOrderNo=this.param.outOrderNo;
+		this.dirId=this.param.dirId;
 		if(this.param.address !=null){
 			this.isAddOrEdit=false;
 			this.address=this.param.address;
@@ -49596,6 +50055,7 @@ var AddressEditControl=(function(_super){
 			this.uiSkin.input_phone.text=this.address.phone;
 			this.uiSkin.input_address.text=this.address.address;
 		}
+		this.uiSkin.defaulDeliveryType.labels="";
 		this.uiSkin.on("click",this,this.hideAddressPanel);
 		this.uiSkin.btnok.on("click",this,this.onSubmitAdd);
 		this.uiSkin.btncancel.on("click",this,this.onCloseView);
@@ -49614,13 +50074,18 @@ var AddressEditControl=(function(_super){
 		}
 		else
 		this.uiSkin.deliveryBox.visible=false;
+		if(this.outOrderNo !=null){
+			this.uiSkin.deliveryBox.visible=false;
+			this.uiSkin.outOrderNoInput.text=this.outOrderNo;
+		}
+		this.uiSkin.outOrderNo.visible=this.outOrderNo !=null;
 	}
 
 	__proto.startDragPanel=function(e){
 		this.uiSkin.dragImg.startDrag();
-		e.stopPropagation();
 	}
 
+	//e.stopPropagation();
 	__proto.stopDragPanel=function(){
 		this.uiSkin.dragImg.stopDrag();
 	}
@@ -49866,6 +50331,14 @@ var AddressEditControl=(function(_super){
 		}
 		if(this.isAddOrEdit==false)
 			requestStr.id=this.address.id;
+		if(this.dirId !=null){
+			requestStr.dirId=this.dirId;
+			if(this.uiSkin.outOrderNoInput.text==""){
+				ViewManager.showAlert("请输入外部订单号");
+				return;
+			}
+			requestStr.outOrderNo=this.uiSkin.outOrderNoInput.text;
+		}
 		if(this.isAddOrEdit)
 			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+this.httpUrl,this,this.addAddressback,JSON.stringify(requestStr),"post");
 		else
@@ -49877,10 +50350,22 @@ var AddressEditControl=(function(_super){
 		var result=JSON.parse(data);
 		if(result.code=="0"){
 			if(this.customer==null){
-				if(this.isAddOrEdit)
+				if(this.isAddOrEdit){
+					if(this.dirId !=null){
+						result.data.id=result.data.expressId;
+					}
 					Userdata.instance.addNewAddress(result.data);
+				}
+				else{
+					if(this.dirId !=null){
+						result.data.id=result.data.expressId;
+						Userdata.instance.updateAddress(result.data);
+					}
+				}
 			}
 			EventCenter.instance.event("UPDATE_MYADDRESS_LIST",Userdata.instance.addressList[Userdata.instance.addressList.length-1]);
+			if(this.dirId !=null)
+				EventCenter.instance.event("UPDATE_FILE_LIST");
 			this.onCloseView();
 		}
 	}
@@ -50041,7 +50526,7 @@ var FirstPageController=(function(_super){
 			Userdata.instance.defaultAddId=result.data.defaultId;
 		}
 		else if(result.code=="1058" || result.code　=="404"){
-			ViewManager.instance.openView("VIEW_REGPANEL",true);
+			ViewManager.instance.openView("VIEW_REGPANEL",true,{"step":2});
 		}
 	}
 
@@ -50055,6 +50540,9 @@ var FirstPageController=(function(_super){
 			Userdata.instance.company=result.data.name;
 			Userdata.instance.companyShort=result.data.shortName;
 			Userdata.instance.founderPhone=result.data.founderMobileNumber;
+			Userdata.instance.hubOrgCode=result.data.hubOrgCode;
+			if(Userdata.instance.hubOrgCode !="")
+				this.uiSkin.accountlbl.text+="(企业级)";
 		}
 	}
 
@@ -50745,6 +51233,12 @@ var MatAndProcFlowController=(function(_super){
 				else if(matitem.procName.indexOf("镜像")>=0){
 					matProc.mirrorImage=-1;
 				}
+				else if(matitem.procName.indexOf("反面相同")>=0){
+					matProc.backImageUrl=HttpRequestUtil.biggerPicUrl+picorderItem.ordervo.picinfo.fid+picorderItem.ordervo.picinfo.tailFix;
+				}
+				else if(matitem.procName.indexOf("反面不同")>=0){
+					matProc.backImageUrl=HttpRequestUtil.biggerPicUrl+picorderItem.ordervo.picinfo.backFid+picorderItem.ordervo.picinfo.tailFix;
+				}
 			}
 		}
 		else{
@@ -51111,11 +51605,13 @@ var CustomerTransactController=(function(_super){
 			this.dateInput2.style.height=scaleNum *44;
 			this.dateInput.style.top=(pt.y-121)*scaleNum+"px";
 			this.dateInput.style.left=(pt.x+65)*scaleNum+"px";
+			this.dateInput.style.borderWidth=scaleNum*2;
 			this.dateInput2.style.top=(pt.y-121)*scaleNum+"px";
 			this.dateInput2.style.left=(pt.x+330)*scaleNum+"px";
 			pt=this.uiSkin.ordertime.localToGlobal(new Point(this.uiSkin.getmoneyDate.x,this.uiSkin.getmoneyDate.y),true);
 			this.dateInputCharge.style.width=scaleNum *330;
 			this.dateInputCharge.style.height=scaleNum *44;
+			this.dateInputCharge.style.borderWidth=scaleNum*2;
 			this.dateInputCharge.style.fontSize=24*scaleNum;
 			this.dateInputCharge.style.fontSize=24*scaleNum;
 			this.dateInputCharge.style.top=(pt.y-20)*scaleNum+"px";
@@ -53452,13 +53948,16 @@ var PayTypeSelectControl=(function(_super){
 	__proto.onPayOrder=function(){
 		if(this.param.orderid !=null)
 			var ordrid=(this.param.orderid).join(",");
-		if(this.uiSkin.paytype.selectedIndex==0){
+		if(this.uiSkin.paytype.selectedIndex==0 || this.uiSkin.paytype.selectedIndex==1){
 			if(Userdata.instance.accountType==0 && Userdata.instance.privilege.indexOf("order:submit")< 0 || Userdata.instance.isHidePrice()){
 				ViewManager.showAlert("您没有在线支付的权限,请联系管理者开放权限");
 				return;
 			}
 			if(this.param.orderid !=null){
-				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"order/pay?",this,this.getOnlinePayUrlBack,JSON.stringify(this.param.orderid),"post");
+				var postdata={};
+				postdata.orderSnList=this.param.orderid;
+				postdata.type=this.uiSkin.paytype.selectedIndex==0?1:2;
+				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"order/pay?",this,this.getOnlinePayUrlBack,JSON.stringify(postdata),"post");
 			}
 			else if(this.param.size !=null){
 				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"fs/payForStorage?",this,this.getOnlinePayUrlBack,JSON.stringify({"size":this.param.size.toString()}),"post");
@@ -53469,11 +53968,11 @@ var PayTypeSelectControl=(function(_super){
 				ViewManager.showAlert("您没有余额支付的权限,请联系管理者开放权限");
 				return;
 			}
-			if(this.uiSkin.paytype.selectedIndex==1 && Userdata.instance.money < this.param.amount){
+			if(this.uiSkin.paytype.selectedIndex==2 && Userdata.instance.money < this.param.amount){
 				ViewManager.showAlert("账户余额不足");
 				return;
 			}
-			if(this.uiSkin.paytype.selectedIndex==2 && Userdata.instance.factoryMoney < this.param.amount){
+			if(this.uiSkin.paytype.selectedIndex==3 && Userdata.instance.factoryMoney < this.param.amount){
 				ViewManager.showAlert("代充余额不足");
 				return;
 			}
@@ -53481,7 +53980,7 @@ var PayTypeSelectControl=(function(_super){
 				ViewManager.showAlert("代充余额不足");
 				return;
 			};
-			var paykind=this.uiSkin.paytype.selectedIndex-1;
+			var paykind=this.uiSkin.paytype.selectedIndex-2;
 			if(this.param.orderid !=null)
 				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"order/payWithBal?",this,this.payMoneyBack,JSON.stringify({"orderSn":this.param.orderid ,"kind":paykind.toString()}),"post");
 			else if(this.param.size !=null){
@@ -53773,6 +54272,7 @@ var SelectAttchesControl=(function(_super){
 		this.uiSkin=this.owner;
 		this.uiSkin.mainpanel.vScrollBarSkin="";
 		this.uiSkin.mainpanel.hScrollBarSkin="";
+		this.attachesItems=[];
 		this.uiSkin.height=Browser.clientHeight *1920/Browser.clientWidth;
 		this.matvo=this.param;
 		if(this.matvo.attachList !=null && this.matvo.attachList.length > 0)
@@ -53888,6 +54388,10 @@ var SelectAttchesControl=(function(_super){
 
 	//EventCenter.instance.event(EventCenter.CLOSE_PANEL_VIEW,ViewManager.VIEW_SELECT_ATTACH);
 	__proto.onSureClose=function(index){
+		if(this.attachesItems.length==0){
+			ViewManager.showAlert("未获取到附件列表，请等待或者关闭该界面后重新打开。");
+			return;
+		}
 		if(this.attachesItems.length > 0 && (this.selectAttach==null || this.selectAttach.length==0)){
 			ViewManager.showAlert("请选择附件");
 			return;
@@ -54234,6 +54738,7 @@ var RegisterCntrol=(function(_super){
 		this.uiSkin.agreebox.on("click",this,this.onAgreeService);
 		this.uiSkin.okbtn.on("click",this,this.onReadService);
 		this.uiSkin.applyBtn.on("click",this,this.onApplayCompanyRegister);
+		this.uiSkin.exitBtn.on("click",this,this.onExit);
 	}
 
 	// }
@@ -54749,6 +55254,22 @@ var RegisterCntrol=(function(_super){
 		if(result.code=="0"){
 			this.onCloseScene();
 			ViewManager.showAlert("申请成功，请等待管理者审核");
+		}
+	}
+
+	__proto.onExit=function(){
+		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"sys/logout?",this,this.onLoginOutBack,"","post");
+	}
+
+	__proto.onLoginOutBack=function(data){
+		var result=JSON.parse(data);
+		if(result.code=="0"){
+			UtilTool.setLocalVar("userToken","");
+			PaintOrderModel.instance.resetData();
+			DirectoryFileModel.instance.resetData();
+			Userdata.instance.isLogin=false;
+			Userdata.instance.resetData();
+			ViewManager.instance.openView("VIEW_lOGPANEL",true);
 		}
 	}
 
@@ -55285,7 +55806,7 @@ var DeliveryQueryController=(function(_super){
 		this.uiSkin.packageList.vScrollBarSkin="";
 		this.uiSkin.packageList.itemRender=DeliveryPackageCell;
 		this.uiSkin.packageList.repeatX=1;
-		this.uiSkin.packageList.spaceY=0;
+		this.uiSkin.packageList.spaceY=5;
 		this.uiSkin.packageList.renderHandler=new Handler(this,this.updatePackageList);
 		this.uiSkin.packageList.selectEnable=false;
 		if(this.param !=null){
@@ -55398,6 +55919,7 @@ var AddressMgrControl=(function(_super){
 		this.uiSkin.btnaddAddress.on("click",this,this.onClickAdd);
 		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"org/express/list?",this,this.getMyAddressBack,"page=1",null,null);
 		this.uiSkin.numAddress.text="已经保存"+Userdata.instance.addressList.length+"条地址";
+		this.uiSkin.addressPageTxt.text="1/1";
 		this.uiSkin.addlist.on("mouseover",this,this.pauseParentScroll);
 		this.uiSkin.addlist.on("mouseout",this,this.resumeParentScroll);
 		EventCenter.instance.on("UPDATE_MYADDRESS_LIST",this,this.updateList);
@@ -55874,6 +56396,8 @@ var PackageVipController=(function(_super){
 						orderdata.lefttime=150;
 					}
 					for(var j=0;j < alldates[i].deliveryDateList.length;j++){
+						if(orderdata.fixedDiscount)
+							alldates[i].deliveryDateList[j].discount=1;
 						if(alldates[i].deliveryDateList[j].urgent==false){
 							if(alldates[i].deliveryDateList[j].discount==0)
 								alldates[i].deliveryDateList[j].discount=1;
@@ -56059,7 +56583,10 @@ var UpLoadAndOrderContrl=(function(_super){
 		this.clientParam.accessKeySecret=authordata.data.accessKeySecret;
 		this.clientParam.stsToken=authordata.data.securityToken;
 		var json=Laya.loader.getRes("config.json?"+Userdata.instance.configVersion);
-		this.clientParam.endpoint="oss-cn-hangzhou.aliyuncs.com";
+		var arr=json["originPicPicUrl"].split(".");
+		arr.splice(0,1);
+		var endpoint=arr.join(".");
+		this.clientParam.endpoint=endpoint;
 		this.clientParam.bucket=json["bucket"];
 		console.log("oss:"+typeof(Browser.window.OSS));
 		if(typeof(Browser.window.OSS)=="undefined"){
@@ -69425,7 +69952,7 @@ var AddressItemUI=(function(_super){
 		this.createView(AddressItemUI.uiView);
 	}
 
-	AddressItemUI.uiView={"type":"View","props":{"width":940,"height":80},"compId":2,"child":[{"type":"Image","props":{"y":0,"skin":"commers/cutline.png","right":0,"left":55,"bottom":0},"compId":17},{"type":"Label","props":{"y":28,"x":56,"width":197,"var":"conName","valign":"middle","text":"上海万能科技公司","height":24,"fontSize":24,"font":"SimHei","color":"#0","align":"center"},"compId":3},{"type":"Label","props":{"y":28,"x":259,"width":156,"var":"phonetxt","valign":"middle","text":"13564113173","height":24,"fontSize":24,"font":"SimHei","color":"#0","align":"left"},"compId":5},{"type":"Label","props":{"x":422,"wordWrap":true,"width":322,"var":"detailaddr","valign":"middle","top":0,"text":"上海市浦东新区周浦镇瑞浦路612弄23号1001室","fontSize":20,"font":"SimHei","color":"#0","bottom":0,"align":"left"},"compId":6},{"type":"Text","props":{"y":32,"x":797,"var":"btnDel","text":"删除","presetID":1,"fontSize":16,"font":"SimHei","color":"#354052","isPresetRoot":true,"runtime":"laya.display.Text"},"compId":8,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":9}]},{"type":"Text","props":{"y":32,"x":840,"text":"|","presetID":1,"fontSize":16,"font":"SimHei","color":"#354052","isPresetRoot":true,"runtime":"laya.display.Text"},"compId":16},{"type":"Text","props":{"y":34,"x":858,"width":47,"var":"btndefault","text":"设为默认","presetID":1,"height":12,"fontSize":16,"font":"SimHei","color":"#354052","isPresetRoot":true,"runtime":"laya.display.Text"},"compId":11,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":12}]},{"type":"Label","props":{"y":10,"x":1,"width":52,"var":"defaultlbl","valign":"middle","text":"默认","height":32,"fontSize":18,"font":"SimHei","color":"#003dc6","borderColor":"#003dc6","bold":true,"align":"center"},"compId":19}],"loadList":["commers/cutline.png","prefabs/LinksText.prefab"],"loadList3D":[]};
+	AddressItemUI.uiView={"type":"View","props":{"width":940,"height":80},"compId":2,"child":[{"type":"Image","props":{"y":0,"skin":"commers/cutline.png","right":0,"left":55,"bottom":0},"compId":17},{"type":"Label","props":{"y":28,"x":56,"width":197,"var":"conName","valign":"middle","text":"上海万能科技公司","height":24,"fontSize":24,"font":"SimHei","color":"#0","align":"center"},"compId":3},{"type":"Label","props":{"y":15,"x":259,"wordWrap":true,"width":156,"var":"phonetxt","valign":"middle","text":"13564113173-45678","height":50,"fontSize":24,"font":"SimHei","color":"#0","align":"left"},"compId":5},{"type":"Label","props":{"x":422,"wordWrap":true,"width":322,"var":"detailaddr","valign":"middle","top":0,"text":"上海市浦东新区周浦镇瑞浦路612弄23号1001室","fontSize":20,"font":"SimHei","color":"#0","bottom":0,"align":"left"},"compId":6},{"type":"Text","props":{"y":32,"x":797,"var":"btnDel","text":"删除","presetID":1,"fontSize":16,"font":"SimHei","color":"#354052","isPresetRoot":true,"runtime":"laya.display.Text"},"compId":8,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":9}]},{"type":"Text","props":{"y":32,"x":840,"text":"|","presetID":1,"fontSize":16,"font":"SimHei","color":"#354052","isPresetRoot":true,"runtime":"laya.display.Text"},"compId":16},{"type":"Text","props":{"y":34,"x":858,"width":47,"var":"btndefault","text":"设为默认","presetID":1,"height":12,"fontSize":16,"font":"SimHei","color":"#354052","isPresetRoot":true,"runtime":"laya.display.Text"},"compId":11,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":12}]},{"type":"Label","props":{"y":10,"x":1,"width":52,"var":"defaultlbl","valign":"middle","text":"默认","height":32,"fontSize":18,"font":"SimHei","color":"#003dc6","borderColor":"#003dc6","bold":true,"align":"center"},"compId":19}],"loadList":["commers/cutline.png","prefabs/LinksText.prefab"],"loadList3D":[]};
 	return AddressItemUI;
 })(View)
 
@@ -70093,6 +70620,7 @@ var RegisterPanelUI=(function(_super){
 		this.delBtn=null;
 		this.confirmJoin=null;
 		this.closeJoin=null;
+		this.exitBtn=null;
 		this.contractpanel=null;
 		this.txtpanel=null;
 		this.sevicepro=null;
@@ -70681,6 +71209,10 @@ var PicShortItemNuoUI=(function(_super){
 		this.selpart=null;
 		this.aiBtn=null;
 		this.disableImg=null;
+		this.onlineInfoBox=null;
+		this.relatedAddr=null;
+		this.updateAddrBtn=null;
+		this.outNo=null;
 		PicShortItemNuoUI.__super.call(this);
 	}
 
@@ -70691,7 +71223,7 @@ var PicShortItemNuoUI=(function(_super){
 		this.createView(PicShortItemNuoUI.uiView);
 	}
 
-	PicShortItemNuoUI.uiView={"type":"View","props":{"width":200,"height":320},"compId":2,"child":[{"type":"Image","props":{"top":0,"skin":"uiCommonUpdate/radBg.png","sizeGrid":"2,2,2,2","right":0,"left":0,"bottom":0},"compId":39},{"type":"Image","props":{"var":"frame","top":0,"skin":"commers/inputfocus.png","sizeGrid":"5,5,5,5","right":0,"left":0,"bottom":0},"compId":15},{"type":"Image","props":{"y":0,"skin":"uiCommonUpdate/grayFrame.png","right":0,"left":0,"height":320,"sizeGrid":"9,6,7,5"},"compId":29},{"type":"Button","props":{"y":10,"x":9,"var":"sel","skin":"uiCommonUpdate/grennsel.png"},"compId":12},{"type":"Label","props":{"y":14,"x":39,"width":52,"var":"selLbl","text":"选择","fontSize":14,"font":"SimHei","color":"#003dc6"},"compId":30},{"type":"Image","props":{"y":133,"x":100,"width":180,"var":"img","skin":"bigImg/face.png","height":180,"anchorY":0.5,"anchorX":0.5},"compId":3},{"type":"Label","props":{"y":232,"x":10,"wordWrap":false,"width":180,"var":"filename","valign":"middle","text":"名称.jpg 宽 3256 名称","overflow":"scroll","height":20,"fontSize":14,"font":"SimHei","color":"#485157","bold":true,"align":"center"},"compId":4},{"type":"Label","props":{"y":257,"x":10,"wordWrap":true,"width":180,"var":"fileinfo","valign":"top","text":"JPG|CMYK|300DPI|1230*1230","height":13,"fontSize":12,"font":"SimHei","color":"#B1B1B1","bold":false,"align":"center"},"compId":8},{"type":"Image","props":{"y":260,"x":100,"width":56,"var":"yixingimg","skin":"upload1/fold.png","height":20,"anchorY":0.5,"anchorX":0.5},"compId":16,"child":[{"type":"Label","props":{"y":59,"x":0,"var":"yinglbl","text":"异形","height":12,"fontSize":12,"font":"SimHei"},"compId":31},{"type":"Button","props":{"y":0,"x":9,"width":38,"var":"delYixing","stateNum":1,"skin":"uiCommonUpdate/greenFrmBtn.png","labelSize":10,"labelFont":"SimHei","labelColors":"#003dc6,#003dc6,#003dc6","labelBold":false,"label":"删除","height":20,"sizeGrid":"4,13,7,14"},"compId":35}]},{"type":"Image","props":{"y":260,"x":40,"width":56,"var":"backimg","skin":"upload1/fold.png","height":56,"anchorY":0.5,"anchorX":0.5},"compId":17,"child":[{"type":"Label","props":{"y":59,"x":0,"var":"backlbl","text":"反面","height":12,"fontSize":12,"font":"SimHei"},"compId":32},{"type":"Button","props":{"y":18,"x":9,"width":38,"var":"delBack","stateNum":1,"skin":"uiCommonUpdate/greenFrmBtn.png","labelSize":10,"labelFont":"SimHei","labelColors":"#003dc6,#003dc6,#003dc6,","label":"删除","height":20,"sizeGrid":"4,13,7,14"},"compId":36}]},{"type":"Image","props":{"y":260,"x":160,"width":56,"var":"partImg","skin":"upload1/fold.png","right":12,"height":56,"anchorY":0.5,"anchorX":0.5},"compId":26,"child":[{"type":"Label","props":{"y":59,"x":0,"var":"partlbl","text":"局部铺白","height":12,"fontSize":12,"font":"SimHei"},"compId":33},{"type":"Button","props":{"y":18,"x":9,"width":38,"var":"delPart","stateNum":1,"skin":"uiCommonUpdate/greenFrmBtn.png","labelSize":10,"labelFont":"SimHei","labelColors":"#003dc6,#003dc6,#003dc6,","labelBold":false,"label":"删除","height":20,"sizeGrid":"4,13,7,14"},"compId":37}]},{"type":"Button","props":{"y":6,"x":166,"var":"btndelete","stateNum":2,"skin":"upload1/closebutton.png"},"compId":7},{"type":"Button","props":{"y":281,"x":76,"width":49,"var":"selYixingBtn","stateNum":3,"skin":"uiCommonUpdate/small3Btn.png","labelSize":12,"labelColors":"#B1B1B1,#FFFFFF,#FFFFFF","label":"+异形","height":24},"compId":13},{"type":"Button","props":{"y":281,"x":16,"width":49,"var":"selBackBtn","stateNum":3,"skin":"uiCommonUpdate/small3Btn.png","labelSize":12,"labelFont":"SimHei","labelColors":"#B1B1B1,#FFFFFF,#FFFFFF","label":"+反面","height":24},"compId":14},{"type":"Box","props":{"y":305,"x":10,"visible":false,"var":"countdown"},"compId":22,"child":[{"type":"Label","props":{"y":0,"wordWrap":false,"width":90,"valign":"middle","text":"自动删除倒计时：","overflow":"scroll","left":0,"fontSize":12,"font":"SimHei","color":"#262B2E","align":"left"},"compId":20},{"type":"Label","props":{"y":0,"wordWrap":false,"width":36,"var":"autodellabel","valign":"middle","text":"30天","overflow":"scroll","left":91,"fontSize":12,"font":"SimHei","color":"#262B2E","align":"left"},"compId":21}]},{"type":"Image","props":{"y":46,"x":14,"width":40,"var":"warningimg","skin":"commers/warning.png","height":40},"compId":23},{"type":"Button","props":{"y":281,"x":136,"width":49,"var":"selpart","stateNum":3,"skin":"uiCommonUpdate/small3Btn.png","labelSize":12,"labelFont":"SimHei","labelColors":"#B1B1B1,#FFFFFF,#FFFFFF","label":"+局部\\n通道","height":24},"compId":24},{"type":"Button","props":{"y":10,"x":95,"width":50,"var":"aiBtn","skin":"uiCommonUpdate/small3Btn.png","labelSize":16,"labelFont":"SimHei","labelColors":"#003dc6,#FFFFFF,#FFFFFF","label":"效果"},"compId":41},{"type":"Image","props":{"var":"disableImg","top":0,"skin":"uiCommonUpdate/grayBg.png","sizeGrid":"3,3,3,3","right":0,"left":0,"bottom":0,"alpha":0.7},"compId":40}],"loadList":["uiCommonUpdate/radBg.png","commers/inputfocus.png","uiCommonUpdate/grayFrame.png","uiCommonUpdate/grennsel.png","bigImg/face.png","upload1/fold.png","uiCommonUpdate/greenFrmBtn.png","upload1/closebutton.png","uiCommonUpdate/small3Btn.png","commers/warning.png","uiCommonUpdate/grayBg.png"],"loadList3D":[]};
+	PicShortItemNuoUI.uiView={"type":"View","props":{"width":200,"height":320},"compId":2,"child":[{"type":"Image","props":{"top":0,"skin":"uiCommonUpdate/radBg.png","sizeGrid":"2,2,2,2","right":0,"left":0,"bottom":0},"compId":39},{"type":"Image","props":{"var":"frame","top":0,"skin":"commers/inputfocus.png","sizeGrid":"5,5,5,5","right":0,"left":0,"bottom":0},"compId":15},{"type":"Image","props":{"y":0,"skin":"uiCommonUpdate/grayFrame.png","right":0,"left":0,"height":320,"sizeGrid":"9,6,7,5"},"compId":29},{"type":"Button","props":{"y":10,"x":9,"var":"sel","skin":"uiCommonUpdate/grennsel.png"},"compId":12},{"type":"Label","props":{"y":14,"x":39,"width":52,"var":"selLbl","text":"选择","fontSize":14,"font":"SimHei","color":"#003dc6"},"compId":30},{"type":"Image","props":{"y":133,"x":100,"width":180,"var":"img","skin":"bigImg/face.png","height":180,"anchorY":0.5,"anchorX":0.5},"compId":3},{"type":"Label","props":{"y":232,"x":10,"wordWrap":false,"width":180,"var":"filename","valign":"middle","text":"名称.jpg 宽 3256 名称","overflow":"scroll","height":20,"fontSize":14,"font":"SimHei","color":"#485157","bold":true,"align":"center"},"compId":4},{"type":"Label","props":{"y":257,"x":10,"wordWrap":true,"width":180,"var":"fileinfo","valign":"top","text":"JPG|CMYK|300DPI|1230*1230","height":13,"fontSize":12,"font":"SimHei","color":"#B1B1B1","bold":false,"align":"center"},"compId":8},{"type":"Image","props":{"y":260,"x":100,"width":56,"var":"yixingimg","skin":"upload1/fold.png","height":20,"anchorY":0.5,"anchorX":0.5},"compId":16,"child":[{"type":"Label","props":{"y":59,"x":0,"var":"yinglbl","text":"异形","height":12,"fontSize":12,"font":"SimHei"},"compId":31},{"type":"Button","props":{"y":0,"x":9,"width":38,"var":"delYixing","stateNum":1,"skin":"uiCommonUpdate/greenFrmBtn.png","labelSize":10,"labelFont":"SimHei","labelColors":"#003dc6,#003dc6,#003dc6","labelBold":false,"label":"替换","height":20,"sizeGrid":"4,13,7,14"},"compId":35}]},{"type":"Image","props":{"y":260,"x":40,"width":56,"var":"backimg","skin":"upload1/fold.png","height":56,"anchorY":0.5,"anchorX":0.5},"compId":17,"child":[{"type":"Label","props":{"y":59,"x":0,"var":"backlbl","text":"反面","height":12,"fontSize":12,"font":"SimHei"},"compId":32},{"type":"Button","props":{"y":18,"x":9,"width":38,"var":"delBack","stateNum":1,"skin":"uiCommonUpdate/greenFrmBtn.png","labelSize":10,"labelFont":"SimHei","labelColors":"#003dc6,#003dc6,#003dc6,","label":"替换","height":20,"sizeGrid":"4,13,7,14"},"compId":36}]},{"type":"Image","props":{"y":260,"x":160,"width":56,"var":"partImg","skin":"upload1/fold.png","right":12,"height":56,"anchorY":0.5,"anchorX":0.5},"compId":26,"child":[{"type":"Label","props":{"y":59,"x":0,"var":"partlbl","text":"局部铺白","height":12,"fontSize":12,"font":"SimHei"},"compId":33},{"type":"Button","props":{"y":18,"x":9,"width":38,"var":"delPart","stateNum":1,"skin":"uiCommonUpdate/greenFrmBtn.png","labelSize":10,"labelFont":"SimHei","labelColors":"#003dc6,#003dc6,#003dc6,","labelBold":false,"label":"替换","height":20,"sizeGrid":"4,13,7,14"},"compId":37}]},{"type":"Button","props":{"y":6,"x":166,"var":"btndelete","stateNum":2,"skin":"upload1/closebutton.png"},"compId":7},{"type":"Button","props":{"y":281,"x":76,"width":49,"var":"selYixingBtn","stateNum":3,"skin":"uiCommonUpdate/small3Btn.png","labelSize":12,"labelColors":"#B1B1B1,#FFFFFF,#FFFFFF","label":"+异形","height":24},"compId":13},{"type":"Button","props":{"y":281,"x":16,"width":49,"var":"selBackBtn","stateNum":3,"skin":"uiCommonUpdate/small3Btn.png","labelSize":12,"labelFont":"SimHei","labelColors":"#B1B1B1,#FFFFFF,#FFFFFF","label":"+反面","height":24},"compId":14},{"type":"Box","props":{"y":305,"x":10,"visible":false,"var":"countdown"},"compId":22,"child":[{"type":"Label","props":{"y":0,"wordWrap":false,"width":90,"valign":"middle","text":"自动删除倒计时：","overflow":"scroll","left":0,"fontSize":12,"font":"SimHei","color":"#262B2E","align":"left"},"compId":20},{"type":"Label","props":{"y":0,"wordWrap":false,"width":36,"var":"autodellabel","valign":"middle","text":"30天","overflow":"scroll","left":91,"fontSize":12,"font":"SimHei","color":"#262B2E","align":"left"},"compId":21}]},{"type":"Image","props":{"y":46,"x":14,"width":40,"var":"warningimg","skin":"commers/warning.png","height":40},"compId":23},{"type":"Button","props":{"y":281,"x":136,"width":49,"var":"selpart","stateNum":3,"skin":"uiCommonUpdate/small3Btn.png","labelSize":12,"labelFont":"SimHei","labelColors":"#B1B1B1,#FFFFFF,#FFFFFF","label":"+局部\\n通道","height":24},"compId":24},{"type":"Button","props":{"y":10,"x":95,"width":50,"var":"aiBtn","skin":"uiCommonUpdate/small3Btn.png","labelSize":16,"labelFont":"SimHei","labelColors":"#003dc6,#FFFFFF,#FFFFFF","label":"效果"},"compId":41},{"type":"Image","props":{"var":"disableImg","top":0,"skin":"uiCommonUpdate/grayBg.png","sizeGrid":"3,3,3,3","right":0,"left":0,"bottom":0,"alpha":0.7},"compId":40},{"type":"Box","props":{"y":255,"var":"onlineInfoBox","right":0,"left":0},"compId":50,"child":[{"type":"Label","props":{"y":0,"wordWrap":true,"width":183,"var":"relatedAddr","text":"关联地址:江西省吉安市吉州区禾埠乡蒲塘石堂边12栋","right":7,"left":10,"height":38,"fontSize":12,"font":"SimHei"},"compId":43},{"type":"Button","props":{"y":38,"x":163,"width":34,"var":"updateAddrBtn","skin":"uiCommonUpdate/small3Btn.png","labelSize":12,"labelFont":"SimHei","labelColors":"#003dc6,#FFFFFF,#FFFFFF","label":"修改","height":21},"compId":44},{"type":"Label","props":{"y":42,"wordWrap":true,"width":66,"text":"电商订单号:","left":10,"height":16,"fontSize":12,"font":"SimHei"},"compId":49},{"type":"Label","props":{"y":42,"wordWrap":true,"width":85,"var":"outNo","text":"1235666","right":39,"left":76,"height":16,"fontSize":12,"font":"SimHei","align":"left"},"compId":51}]}],"loadList":["uiCommonUpdate/radBg.png","commers/inputfocus.png","uiCommonUpdate/grayFrame.png","uiCommonUpdate/grennsel.png","bigImg/face.png","upload1/fold.png","uiCommonUpdate/greenFrmBtn.png","upload1/closebutton.png","uiCommonUpdate/small3Btn.png","commers/warning.png","uiCommonUpdate/grayBg.png"],"loadList3D":[]};
 	return PicShortItemNuoUI;
 })(View)
 
@@ -70720,6 +71252,7 @@ var PackageItemUI=(function(_super){
 var DeliveryPackageItemUI=(function(_super){
 	function DeliveryPackageItemUI(){
 		this.btn=null;
+		this.copyNo=null;
 		DeliveryPackageItemUI.__super.call(this);
 	}
 
@@ -70730,7 +71263,7 @@ var DeliveryPackageItemUI=(function(_super){
 		this.createView(DeliveryPackageItemUI.uiView);
 	}
 
-	DeliveryPackageItemUI.uiView={"type":"View","props":{"width":0,"height":0},"compId":2,"child":[{"type":"Button","props":{"y":0,"x":0,"width":359,"var":"btn","skin":"uiCommonUpdate/greenBtn.png","labelSize":24,"labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","labelBold":true,"label":"包裹1（点击查询物流详情）","height":88,"sizeGrid":"2,22,3,22"},"compId":4}],"loadList":["uiCommonUpdate/greenBtn.png"],"loadList3D":[]};
+	DeliveryPackageItemUI.uiView={"type":"View","props":{"width":0,"height":0},"compId":2,"child":[{"type":"Button","props":{"y":0,"x":0,"width":359,"var":"btn","skin":"uiCommonUpdate/greenBtn.png","labelSize":24,"labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","labelBold":true,"label":"包裹1（点击查询物流详情）","height":88,"sizeGrid":"2,22,3,22"},"compId":4},{"type":"Button","props":{"y":28.5,"x":364,"width":72,"var":"copyNo","stateNum":3,"skin":"uiCommonUpdate/green2.png","labelSize":14,"labelFont":"SimHei","labelColors":"#003dc6,#FFFFFF,#FFFFFF,","label":"复制单号","height":32},"compId":5}],"loadList":["uiCommonUpdate/greenBtn.png","uiCommonUpdate/green2.png"],"loadList3D":[]};
 	return DeliveryPackageItemUI;
 })(View)
 
@@ -70940,6 +71473,7 @@ var RegisterPhonePanelUI=(function(_super){
 		this.confirmJoin=null;
 		this.closeJoin=null;
 		this.auditTips=null;
+		this.exitBtn=null;
 		this.contractpanel=null;
 		this.txtpanel=null;
 		this.sevicepro=null;
@@ -71178,7 +71712,10 @@ var SimpleOrderItemUI=(function(_super){
 var OrderListItemUI=(function(_super){
 	function OrderListItemUI(){
 		this.customeName=null;
+		this.clientSn=null;
 		this.orderid=null;
+		this.cnee=null;
+		this.deliverySn=null;
 		this.ordertime=null;
 		this.productnum=null;
 		this.paymoney=null;
@@ -71200,7 +71737,7 @@ var OrderListItemUI=(function(_super){
 		this.createView(OrderListItemUI.uiView);
 	}
 
-	OrderListItemUI.uiView={"type":"View","props":{"width":1600,"height":90},"compId":2,"child":[{"type":"Label","props":{"y":29,"x":1,"width":200,"var":"customeName","valign":"middle","text":"客户名称可以八个大字","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"center"},"compId":22},{"type":"Label","props":{"y":30,"x":253,"width":158,"var":"orderid","valign":"middle","text":"18014398509481987","height":29,"fontSize":18,"font":"SimHei","bold":true,"align":"left"},"compId":3},{"type":"Label","props":{"y":30,"x":443,"width":237,"var":"ordertime","valign":"middle","text":"2019-05-22 15:30:00","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"left"},"compId":4},{"type":"Label","props":{"y":30,"x":685,"width":60,"var":"productnum","valign":"middle","text":"1","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"center"},"compId":5},{"type":"Label","props":{"y":30,"x":761,"width":90,"var":"paymoney","valign":"middle","text":"3495","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"left"},"compId":6},{"type":"Label","props":{"y":32,"x":947,"width":211,"var":"orderstatus","valign":"middle","text":"已支付（03分10秒后可继续支付）","height":26,"fontSize":16,"font":"SimHei","bold":true,"align":"center"},"compId":7},{"type":"Button","props":{"y":23,"x":1198,"var":"payagain","skin":"uiCommonUpdate/greenBtn.png","labelSize":24,"labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","labelBold":true,"label":"去支付","sizeGrid":"2,22,3,22"},"compId":20},{"type":"Text","props":{"y":33,"x":1457,"var":"detailbtn","text":"详情","presetID":1,"fontSize":24,"font":"SimHei","color":"#003dc6","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":8,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":9}]},{"type":"Text","props":{"y":33,"x":1527,"var":"deletebtn","text":"撤回","presetID":1,"fontSize":24,"font":"SimHei","color":"#ef0e0b","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":10,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":11}]},{"type":"Text","props":{"y":33,"x":1597,"width":63,"var":"retrybtn","text":"重试","presetID":1,"height":24,"fontSize":24,"font":"SimHei","color":"#003dc6","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":15,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":16}]},{"type":"Text","props":{"y":33,"x":1527,"var":"deleteorder","text":"删除","presetID":1,"fontSize":24,"font":"SimHei","color":"#d96b17","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":17,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":18}]},{"type":"Image","props":{"skin":"commers/cutline.png","right":0,"left":0,"height":1,"bottom":0},"compId":12},{"type":"Text","props":{"y":33,"x":1349,"width":96,"var":"sellPriceSet","text":"售价配置","presetID":1,"height":24,"fontSize":24,"font":"SimHei","color":"#d96b17","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":23,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":24}]},{"type":"Label","props":{"y":30,"x":861,"width":85,"var":"sellPrice","valign":"middle","text":"3495","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"left"},"compId":25}],"loadList":["uiCommonUpdate/greenBtn.png","prefabs/LinksText.prefab","commers/cutline.png"],"loadList3D":[]};
+	OrderListItemUI.uiView={"type":"View","props":{"width":1680,"height":90},"compId":2,"child":[{"type":"Label","props":{"y":29,"x":1,"width":200,"var":"customeName","valign":"middle","text":"客户名称可以八个大字","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"center"},"compId":22},{"type":"Box","props":{"y":49,"x":253,"presetID":1,"isPresetRoot":true,"height":30},"compId":28,"child":[{"type":"Label","props":{"var":"clientSn","text":"45464666","presetID":2,"valign":"middle","top":0,"name":"lbl","bottom":0},"compId":29},{"type":"Button","props":{"y":5,"width":42,"right":-42,"presetID":3,"height":20,"sizeGrid":"1,12,2,8","stateNum":1,"skin":"uiCommonUpdate/radiusCorner.png","name":"copyBtn","label":"复制"},"compId":30},{"type":"Script","props":{"presetID":4,"runtime":"script.prefabScript.CopyLableController"},"compId":38}]},{"type":"Box","props":{"y":11,"x":253,"presetID":1,"isPresetRoot":true,"height":30},"compId":26,"child":[{"type":"Label","props":{"var":"orderid","text":"45464666","presetID":2,"valign":"middle","top":0,"name":"lbl","bottom":0},"compId":3},{"type":"Button","props":{"y":5,"width":42,"right":-42,"presetID":3,"height":20,"sizeGrid":"1,12,2,8","stateNum":1,"skin":"uiCommonUpdate/radiusCorner.png","name":"copyBtn","label":"复制"},"compId":27},{"type":"Script","props":{"presetID":4,"runtime":"script.prefabScript.CopyLableController"},"compId":39}]},{"type":"Box","props":{"x":410,"width":119,"top":10,"presetID":1,"height":30,"y":0,"isPresetRoot":true},"compId":32,"child":[{"type":"Label","props":{"var":"cnee","text":"莉莉斯78965","presetID":2,"fontSize":18,"valign":"middle","top":0,"name":"lbl","bottom":0},"compId":33},{"type":"Button","props":{"y":5,"width":42,"right":-42,"presetID":3,"height":20,"sizeGrid":"1,12,2,8","stateNum":1,"skin":"uiCommonUpdate/radiusCorner.png","name":"copyBtn","label":"复制"},"compId":34},{"type":"Script","props":{"presetID":4,"runtime":"script.prefabScript.CopyLableController"},"compId":40}]},{"type":"Box","props":{"y":52,"x":410,"presetID":1,"isPresetRoot":true,"height":30},"compId":35,"child":[{"type":"Label","props":{"var":"deliverySn","text":"45464666","presetID":2,"fontSize":18,"valign":"middle","top":0,"name":"lbl","bottom":0},"compId":36},{"type":"Button","props":{"y":5,"width":42,"right":-42,"presetID":3,"height":20,"sizeGrid":"1,12,2,8","stateNum":1,"skin":"uiCommonUpdate/radiusCorner.png","name":"copyBtn","label":"复制"},"compId":37},{"type":"Script","props":{"presetID":4,"runtime":"script.prefabScript.CopyLableController"},"compId":41}]},{"type":"Label","props":{"y":30,"x":609,"width":237,"var":"ordertime","valign":"middle","text":"2019-05-22 15:30:00","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"left"},"compId":4},{"type":"Label","props":{"y":30,"x":851,"width":60,"var":"productnum","valign":"middle","text":"1","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"center"},"compId":5},{"type":"Label","props":{"y":30,"x":927,"width":76,"var":"paymoney","valign":"middle","text":"3495","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"left"},"compId":6},{"type":"Label","props":{"y":32,"x":1095,"width":211,"var":"orderstatus","valign":"middle","text":"已支付（03分10秒后可继续支付）","height":26,"fontSize":16,"font":"SimHei","bold":true,"align":"center"},"compId":7},{"type":"Button","props":{"y":27,"x":1334,"width":80,"var":"payagain","skin":"uiCommonUpdate/greenBtn.png","labelSize":18,"labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","labelBold":true,"label":"去支付","height":36,"sizeGrid":"2,22,3,22"},"compId":20},{"type":"Text","props":{"y":33,"x":1528,"var":"detailbtn","text":"详情","presetID":1,"fontSize":24,"font":"SimHei","color":"#003dc6","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":8,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":9}]},{"type":"Text","props":{"y":33,"x":1598,"var":"deletebtn","text":"撤回","presetID":1,"fontSize":24,"font":"SimHei","color":"#ef0e0b","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":10,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":11}]},{"type":"Text","props":{"y":33,"x":1668,"width":63,"var":"retrybtn","text":"重试","presetID":1,"height":24,"fontSize":24,"font":"SimHei","color":"#003dc6","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":15,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":16}]},{"type":"Text","props":{"y":33,"x":1598,"var":"deleteorder","text":"删除","presetID":1,"fontSize":24,"font":"SimHei","color":"#d96b17","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":17,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":18}]},{"type":"Image","props":{"skin":"commers/cutline.png","right":0,"left":0,"height":1,"bottom":0},"compId":12},{"type":"Text","props":{"y":33,"x":1420,"width":96,"var":"sellPriceSet","text":"售价配置","presetID":1,"height":24,"fontSize":24,"font":"SimHei","color":"#d96b17","bold":true,"isPresetRoot":true,"runtime":"laya.display.Text"},"compId":23,"child":[{"type":"Script","props":{"presetID":2,"runtime":"script.prefabScript.LinkTextControl"},"compId":24}]},{"type":"Label","props":{"y":30,"x":1017,"width":76,"var":"sellPrice","valign":"middle","text":"3495","height":29,"fontSize":24,"font":"SimHei","bold":true,"align":"left"},"compId":25}],"loadList":["prefabs/CopyLabel.prefab","prefabs/copyLable.prefab","uiCommonUpdate/greenBtn.png","prefabs/LinksText.prefab","commers/cutline.png"],"loadList3D":[]};
 	return OrderListItemUI;
 })(View)
 
@@ -71309,7 +71846,7 @@ var OrderPriceSellPhoneItemUI=(function(_super){
 		this.createView(OrderPriceSellPhoneItemUI.uiView);
 	}
 
-	OrderPriceSellPhoneItemUI.uiView={"type":"View","props":{"width":1080,"height":175},"compId":2,"child":[{"type":"Box","props":{"y":68,"x":257},"compId":66,"child":[{"type":"Label","props":{"y":-2,"x":7,"width":58,"text":"宽(cm)","height":21,"fontSize":18,"font":"SimHei","color":"#0","align":"center"},"compId":68},{"type":"Label","props":{"y":75,"x":98,"width":38,"var":"pronum","text":"10","height":16,"fontSize":18,"font":"SimHei","color":"#262B2E","bold":false,"align":"left"},"compId":69},{"type":"Label","props":{"y":34,"x":7,"width":58,"text":"高(cm)","rotation":0,"height":21,"fontSize":18,"font":"SimHei","color":"#262B2E","align":"center"},"compId":70},{"type":"Label","props":{"y":1,"x":78,"width":50,"var":"widthtxt","text":"10000","height":21,"fontSize":18,"font":"SimHei","color":"#0","align":"left"},"compId":71},{"type":"Label","props":{"y":34,"x":78,"width":58,"var":"heighttxt","text":"100","height":21,"fontSize":18,"font":"SimHei","color":"#0","align":"left"},"compId":72},{"type":"Label","props":{"y":75,"x":3,"width":81,"text":"制作数量","rotation":0,"height":21,"fontSize":18,"font":"SimHei","color":"#262B2E","align":"center"},"compId":73}]},{"type":"Label","props":{"y":22,"x":257,"wordWrap":true,"width":190,"var":"filename","valign":"middle","text":"PP纸无背胶.jpg","overflow":"hidden","height":18,"fontSize":18,"font":"SimHei","color":"#0","align":"left"},"compId":64},{"type":"Label","props":{"y":62,"x":424,"wordWrap":true,"width":169,"var":"tech","valign":"top","text":"户外材料--白胶车贴","rotation":0,"overflow":"hidden","height":95,"fontSize":18,"font":"SimHei","color":"#0","align":"left"},"compId":63},{"type":"Label","props":{"y":20,"x":424,"wordWrap":true,"width":202,"var":"matname","valign":"middle","text":"户内PP纸无背胶","height":36,"fontSize":18,"font":"SimHei","color":"#262B2E","align":"left"},"compId":67},{"type":"Label","props":{"y":22,"x":25,"width":29,"var":"itemseq","text":"1","height":21,"fontSize":28,"font":"SimHei","color":"#0","align":"left"},"compId":62},{"type":"Image","props":{"y":87,"x":154,"width":155,"var":"picimg","skin":"comp/image.png","height":155,"anchorY":0.5,"anchorX":0.5},"compId":61},{"type":"Label","props":{"y":79,"x":895,"var":"deliverydate","text":"2012-12-25 21:15:52","height":16,"fontSize":18,"font":"SimHei","color":"#0","bold":true,"align":"center"},"compId":59},{"type":"Label","props":{"y":7,"x":8,"var":"isurgent","valign":"middle","text":"加急","fontSize":18,"font":"SimHei","color":"#f3300b","align":"center"},"compId":58},{"type":"Image","props":{"var":"bgimg","skin":"commers/cutline.png","right":0,"left":0,"height":1,"bottom":0},"compId":3},{"type":"Label","props":{"y":79,"x":613,"width":100,"visible":true,"var":"unitPriceInput","text":"15.6","height":16,"fontSize":18,"font":"SimHei","color":"#262B2E","bold":true,"align":"center"},"compId":77},{"type":"Label","props":{"y":108,"x":637,"width":66,"var":"measureUnit","text":"平方米","rotation":0,"height":16,"fontSize":18,"font":"SimHei","color":"#262B2E","bold":true,"align":"left"},"compId":78},{"type":"Label","props":{"y":79,"x":762,"width":100,"visible":true,"var":"totalPriceInput","text":"15.6","height":16,"fontSize":18,"font":"SimHei","color":"#262B2E","bold":true,"align":"center"},"compId":79}],"loadList":["PP纸无背胶.jpg","comp/image.png","commers/cutline.png"],"loadList3D":[]};
+	OrderPriceSellPhoneItemUI.uiView={"type":"View","props":{"width":1080,"height":175},"compId":2,"child":[{"type":"Box","props":{"y":68,"x":257},"compId":66,"child":[{"type":"Label","props":{"y":-2,"x":7,"width":58,"text":"宽(cm)","height":21,"fontSize":18,"font":"SimHei","color":"#0","align":"center"},"compId":68},{"type":"Label","props":{"y":75,"x":98,"width":38,"var":"pronum","text":"10","height":16,"fontSize":18,"font":"SimHei","color":"#262B2E","bold":false,"align":"left"},"compId":69},{"type":"Label","props":{"y":34,"x":7,"width":58,"text":"高(cm)","rotation":0,"height":21,"fontSize":18,"font":"SimHei","color":"#262B2E","align":"center"},"compId":70},{"type":"Label","props":{"y":1,"x":78,"width":50,"var":"widthtxt","text":"10000","height":21,"fontSize":18,"font":"SimHei","color":"#0","align":"left"},"compId":71},{"type":"Label","props":{"y":34,"x":78,"width":58,"var":"heighttxt","text":"100","height":21,"fontSize":18,"font":"SimHei","color":"#0","align":"left"},"compId":72},{"type":"Label","props":{"y":75,"x":3,"width":81,"text":"制作数量","rotation":0,"height":21,"fontSize":18,"font":"SimHei","color":"#262B2E","align":"center"},"compId":73}]},{"type":"Label","props":{"y":22,"x":257,"wordWrap":true,"width":190,"var":"filename","valign":"middle","text":"PP纸无背胶.jpg","overflow":"hidden","height":18,"fontSize":18,"font":"SimHei","color":"#0","align":"left"},"compId":64},{"type":"Label","props":{"y":62,"x":447,"wordWrap":true,"width":169,"var":"tech","valign":"top","text":"户外材料--白胶车贴","rotation":0,"overflow":"hidden","height":95,"fontSize":18,"font":"SimHei","color":"#0","align":"left"},"compId":63},{"type":"Label","props":{"y":20,"x":447,"wordWrap":true,"width":202,"var":"matname","valign":"middle","text":"户内PP纸无背胶","height":36,"fontSize":18,"font":"SimHei","color":"#262B2E","align":"left"},"compId":67},{"type":"Label","props":{"y":22,"x":25,"width":29,"var":"itemseq","text":"1","height":21,"fontSize":28,"font":"SimHei","color":"#0","align":"left"},"compId":62},{"type":"Image","props":{"y":87,"x":154,"width":155,"var":"picimg","skin":"comp/image.png","height":155,"anchorY":0.5,"anchorX":0.5},"compId":61},{"type":"Label","props":{"y":79,"x":979,"var":"deliverydate","text":"12-25","height":16,"fontSize":18,"font":"SimHei","color":"#0","bold":true,"align":"center"},"compId":59},{"type":"Label","props":{"y":7,"x":8,"var":"isurgent","valign":"middle","text":"加急","fontSize":18,"font":"SimHei","color":"#f3300b","align":"center"},"compId":58},{"type":"Image","props":{"var":"bgimg","skin":"commers/cutline.png","right":0,"left":0,"height":1,"bottom":0},"compId":3},{"type":"Label","props":{"y":79,"x":634,"width":100,"visible":true,"var":"unitPriceInput","text":"15.6","height":16,"fontSize":18,"font":"SimHei","color":"#262B2E","bold":true,"align":"center"},"compId":77},{"type":"Label","props":{"y":108,"x":658,"width":66,"var":"measureUnit","text":"平方米","rotation":0,"height":16,"fontSize":18,"font":"SimHei","color":"#262B2E","bold":true,"align":"left"},"compId":78},{"type":"Label","props":{"y":79,"x":772,"width":100,"visible":true,"var":"totalPriceInput","text":"15.6","height":16,"fontSize":18,"font":"SimHei","color":"#262B2E","bold":true,"align":"center"},"compId":79}],"loadList":["PP纸无背胶.jpg","comp/image.png","commers/cutline.png"],"loadList3D":[]};
 	return OrderPriceSellPhoneItemUI;
 })(View)
 
@@ -71641,6 +72178,7 @@ var PublicChargeRecordItemUI=(function(_super){
 var InputCutNumPanelUI=(function(_super){
 	function InputCutNumPanelUI(){
 		this.mainpanel=null;
+		this.cutTypeRadio=null;
 		this.productlist=null;
 		this.maxtips=null;
 		this.okbtn=null;
@@ -72089,6 +72627,9 @@ var NewAddressPanelUI=(function(_super){
 		this.delBtn=null;
 		this.input_address=null;
 		this.delBtn=null;
+		this.outOrderNo=null;
+		this.outOrderNoInput=null;
+		this.delBtn=null;
 		this.deliveryBox=null;
 		this.defaulDeliveryType=null;
 		this.getDeliveryList=null;
@@ -72477,6 +73018,8 @@ var CompanyInfoEditPanelUI=(function(_super){
 //class ui.order.CbcPreViewPanelUI extends laya.ui.View
 var CbcPreViewPanelUI=(function(_super){
 	function CbcPreViewPanelUI(){
+		this.yingxingBtn=null;
+		this.cbcBtn=null;
 		this.waittingPanel=null;
 		this.leftTime=null;
 		this.loadingTips=null;
@@ -80316,7 +80859,7 @@ var PicPaintItem=(function(_super){
 		this.backimg.visible=false;
 		this.partWhiteImg.visible=false;
 		this.warningimg.visible=false;
-		if(this.picInfo.picType==0 || !UtilTool.checkFileIsImg(this.picInfo)){
+		if(this.picInfo.picType==0 || !UtilTool.checkFileIsImg(this.picInfo)&& this.picInfo.picClass.toLocaleLowerCase()!="plt"){
 			this.img.skin="upload1/fold.png";
 			this.filename.text=this.picInfo.directName;
 			this.fileinfo.visible=false;
@@ -80325,6 +80868,14 @@ var PicPaintItem=(function(_super){
 			this.img.x=126;
 			this.img.width=156;
 			this.img.height=156;
+		}
+		else if(this.picInfo.picClass.toLocaleLowerCase()=="plt"){
+			this.img.skin="bigImg/face.png";
+			this.filename.text=this.picInfo.directName;
+			this.fileinfo.visible=false;
+			this.img.width=156;
+			this.img.height=156;
+			this.img.x=126;
 		}
 		else{
 			this.fileinfo.visible=true;
@@ -80442,6 +80993,22 @@ var PicPaintItem=(function(_super){
 	__proto.onClickHandler=function(){
 		if(this.picInfo.picType==1 && this.picInfo.picClass.toLocaleUpperCase()=="PNG")
 			return;
+		else if(this.picInfo.picClass.toLocaleLowerCase()=="plt"){
+			if(!DirectoryFileModel.instance.haselectPic.hasOwnProperty(this.picInfo.fid)){
+				this.sel.visible=true;
+				this.sel.selected=true;
+			}
+			else{
+				this.sel.visible=false;
+				this.sel.selected=false;
+			};
+			var datainfo=[];
+			datainfo.push(this.picInfo);
+			datainfo.push(this.img);
+			datainfo.push(this);
+			EventCenter.instance.event("SELECT_PIC_ORDER",[datainfo]);
+			return;
+		}
 		if(this.picInfo.picType==1 && this.picInfo.picPhysicWidth > 0){
 			if(UtilTool.isUnNormalPic(this.picInfo)){
 				ViewManager.showAlert("图片大小异常，请尝试更换图片处理软件或另存图片，再重新上传。");
@@ -81309,8 +81876,33 @@ var PicInfoItem=(function(_super){
 		this.partImg.on("mouseout",this,this.onHideDelButton,[this.delPart]);
 		this.aiBtn.visible=false;
 		this.aiBtn.on("click",this,this.onShowCbcEffect);
-		if(this.picInfo.picType==0 || !UtilTool.checkFileIsImg(this.picInfo)){
+		this.onlineInfoBox.visible=false;
+		this.updateAddrBtn.on("click",this,this.onUpdateAddress);
+		if((this.picInfo.picType==0 || !UtilTool.checkFileIsImg(this.picInfo))&& this.picInfo.picClass.toLocaleLowerCase()!="plt"){
 			this.img.skin="upload1/fold.png";
+			this.filename.text=this.picInfo.directName;
+			this.fileinfo.visible=false;
+			this.aiBtn.visible=false;
+			this.img.width=180;
+			this.img.height=180;
+			this.selYixingBtn.visible=false;
+			this.selBackBtn.visible=false;
+			this.selpart.visible=false;
+			this.img.y=133;
+			this.countdown.visible=false;
+			this.onlineInfoBox.visible=true;
+			if(this.picInfo.expressId !=null){
+				var add=Userdata.instance.getAddrById(this.picInfo.expressId);
+				if(add !=null){
+					this.relatedAddr.text="关联地址:"+add.addressDetail;
+				}
+				else
+				this.relatedAddr.text="关联地址:未关联";
+				this.outNo.text=this.picInfo.outOrderNo;
+			}
+		}
+		else if(this.picInfo.picClass.toLocaleLowerCase()=="plt"){
+			this.img.skin="bigImg/face.png";
 			this.filename.text=this.picInfo.directName;
 			this.fileinfo.visible=false;
 			this.aiBtn.visible=false;
@@ -81489,7 +82081,7 @@ var PicInfoItem=(function(_super){
 	__proto.onMouseOverHandler=function(){
 		this.btndelete.visible=true;
 		this.frame.visible=true;
-		if(this.picInfo.picType==1){
+		if(this.picInfo.picType==1 && this.picInfo.picClass.toLocaleLowerCase()!="plt"){
 			this.aiBtn.y=-20;
 			this.aiBtn.visible=true;
 			if(this.aiBtn.visible)
@@ -81567,47 +82159,29 @@ var PicInfoItem=(function(_super){
 		}
 	}
 
-	__proto.onSelectYixingImg=function(e){
-		if(this.picInfo.yixingFid=="0"){
+	__proto.onSelectYixingImg=function(e){{
 			DirectoryFileModel.instance.curOperateFile=this.picInfo;
 			DirectoryFileModel.instance.curOperateSelType=0;
 			this.sel.selected=true;
 			EventCenter.instance.event("START_SELECT_YIXING_PIC",[this.picInfo]);
 		}
-		else{
-			this.yixingimg.visible=false;
-			var params={"fileId":this.picInfo.fid,"targetId":"0"};
-			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"fs/img/setMask",this,this.onSetYixingBack,JSON.stringify(params),"post");
-		}
 		e.stopPropagation();
 	}
 
-	__proto.onSelectBackImg=function(e){
-		if(this.picInfo.backFid=="0"){
+	__proto.onSelectBackImg=function(e){{
 			DirectoryFileModel.instance.curOperateFile=this.picInfo;
 			DirectoryFileModel.instance.curOperateSelType=1;
 			this.sel.selected=true;
 			EventCenter.instance.event("START_SELECT_BACK_PIC",[this.picInfo]);
 		}
-		else{
-			this.backimg.visible=false;
-			var params={"fileId":this.picInfo.fid,"targetId":"0"};
-			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"fs/img/setBack",this,this.onSetFanmianBack,JSON.stringify(params),"post");
-		}
 		e.stopPropagation();
 	}
 
-	__proto.onSelectPartImg=function(e){
-		if(this.picInfo.partWhiteFid=="0"){
+	__proto.onSelectPartImg=function(e){{
 			DirectoryFileModel.instance.curOperateFile=this.picInfo;
 			DirectoryFileModel.instance.curOperateSelType=2;
 			EventCenter.instance.event("START_SELECT_PARTWHITE_PIC",[this.picInfo]);
 			this.sel.selected=true;
-		}
-		else{
-			this.partImg.visible=false;
-			var params={"fileId":this.picInfo.fid,"targetId":"0"};
-			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"fs/img/setPartWhite",this,this.onSetPartWhiteBack,JSON.stringify(params),"post");
 		}
 		e.stopPropagation();
 	}
@@ -81644,6 +82218,11 @@ var PicInfoItem=(function(_super){
 		}
 	}
 
+	__proto.onUpdateAddress=function(){
+		var addvo=Userdata.instance.getAddrById(this.picInfo.expressId);
+		ViewManager.instance.openView("VIEW_ADD_NEW_ADDRESS",false,{"address":addvo,url:"fs/dir/update?","outOrderNo":this.picInfo.outOrderNo,"dirId":this.picInfo.directId});
+	}
+
 	__proto.getPixelInfo=function(pixel){
 		var imgdata=pixel;
 		UtilTool.getCutCountLength(imgdata);
@@ -81653,7 +82232,7 @@ var PicInfoItem=(function(_super){
 		if(this.picInfo.picType==0){
 			EventCenter.instance.event("SELECT_FOLDER",this.picInfo);
 		}
-		else{
+		else if(this.picInfo.picClass.toLocaleLowerCase()!="plt"){
 			ViewManager.instance.openView("VIEW_PICTURE_CHECK",false,this.picInfo);
 		}
 	}
@@ -81695,6 +82274,29 @@ var OutputCenterCell=(function(_super){
 
 	return OutputCenterCell;
 })(OutPutCenterUI)
+
+
+//class script.order.MaterialClassBtn extends ui.order.TabChooseBtnUI
+var MaterialClassBtn=(function(_super){
+	function MaterialClassBtn(){
+		this.matclassvo=null;
+		MaterialClassBtn.__super.call(this);
+	}
+
+	__class(MaterialClassBtn,'script.order.MaterialClassBtn',_super);
+	var __proto=MaterialClassBtn.prototype;
+	__proto.setData=function(matName){
+		this.matclassvo=matName;
+		this.selbtn.label=this.matclassvo.matclassname;
+		this.selfIcon.visible=false;
+	}
+
+	__getset(0,__proto,'ShowSelected',null,function(value){
+		this.selbtn.selected=value;
+	});
+
+	return MaterialClassBtn;
+})(TabChooseBtnUI)
 
 
 //class script.usercenter.item.OrderPriceSettingItem extends ui.usercenter.OrderPriceSettingItemUI
@@ -81804,29 +82406,6 @@ var OrderPriceSettingItem=(function(_super){
 
 	return OrderPriceSettingItem;
 })(OrderPriceSettingItemUI)
-
-
-//class script.order.MaterialClassBtn extends ui.order.TabChooseBtnUI
-var MaterialClassBtn=(function(_super){
-	function MaterialClassBtn(){
-		this.matclassvo=null;
-		MaterialClassBtn.__super.call(this);
-	}
-
-	__class(MaterialClassBtn,'script.order.MaterialClassBtn',_super);
-	var __proto=MaterialClassBtn.prototype;
-	__proto.setData=function(matName){
-		this.matclassvo=matName;
-		this.selbtn.label=this.matclassvo.matclassname;
-		this.selfIcon.visible=false;
-	}
-
-	__getset(0,__proto,'ShowSelected',null,function(value){
-		this.selbtn.selected=value;
-	});
-
-	return MaterialClassBtn;
-})(TabChooseBtnUI)
 
 
 //class script.usercenter.item.MemberItem extends ui.usercenter.OrganizeMemberItemUI
@@ -82380,6 +82959,7 @@ var PicOrderItem=(function(_super){
 		this.addmsg.on("click",this,this.onAddComment);
 		this.total.visible=!Userdata.instance.isHidePrice();
 		this.unitPrice.text="0";
+		this.unitPrice.visible=false;
 		this.inputnum.on("input",this,this.onNumChange);
 		this.editwidth.on("input",this,this.onWidthSizeChange);
 		this.editheight.on("input",this,this.onHeightSizeChange);
@@ -82440,8 +83020,11 @@ var PicOrderItem=(function(_super){
 				this.yingxback.skin=HttpRequestUtil.biggerPicUrl+yixingqiegeImg+".jpg";
 			}
 		}
-		this.total.text=(parseInt(this.inputnum.text)*provo.getTotalPrice(this.finalWidth/100,this.finalHeight/100,false,this.ordervo,true)*this.discount).toFixed(1)+"";
+		this.total.text=(parseInt(this.inputnum.text)*provo.getTotalPrice(this.finalWidth/100,this.finalHeight/100,false,this.ordervo,false)*this.discount).toFixed(1)+"";
 		this.unitPrice.text=this.ordervo.orderData.unitPrice;
+		if(this.finalHeight*this.finalWidth/10000 < 1){
+			this.unitPrice.text="计量单位\n不足1";
+		};
 		var tech=provo.getTechDes(false,this.finalWidth,this.finalHeight);
 		var chaokuanTechStr;
 		if(tech.indexOf("超宽拼接")>=0 || tech.indexOf("超幅拼接")>=0){
@@ -82506,7 +83089,7 @@ var PicOrderItem=(function(_super){
 		this.finalWidth=curwidth;
 		if(this.locked){
 			var heightration=curwidth/this.ordervo.picinfo.picPhysicWidth*this.ordervo.picinfo.picPhysicHeight;
-			this.finalHeight=heightration;
+			this.finalHeight=parseFloat(heightration.toFixed(2));
 			this.editheight.text=heightration.toFixed(2);
 		}
 		this.reset();
@@ -82609,7 +83192,7 @@ var PicOrderItem=(function(_super){
 			this.updateOrderData(this.curproductvo);
 			var area=(this.finalHeight *this.finalWidth)/10000;
 			var perimeter=(this.finalHeight+this.finalWidth)*2/100;
-			this.total.text=(parseInt(this.inputnum.text)*this.curproductvo.getTotalPrice(this.finalWidth/100,this.finalHeight/100,false,this.ordervo,true)*this.discount).toFixed(1)+"";
+			this.total.text=(parseInt(this.inputnum.text)*this.curproductvo.getTotalPrice(this.finalWidth/100,this.finalHeight/100,false,this.ordervo,false)*this.discount).toFixed(1)+"";
 		}
 		EventCenter.instance.event("UPDATE_ORDER_ITEM_TECH");
 	}
@@ -82617,10 +83200,11 @@ var PicOrderItem=(function(_super){
 	__proto.onNumChange=function(){
 		if(this.inputnum.text=="")
 			this.inputnum.text="1";
-		this.total.text=(parseInt(this.inputnum.text)*this.ordervo.noDiscountOrderPrice *this.discount).toFixed(1).toString();
+		this.total.text=(parseInt(this.inputnum.text)*this.ordervo.orderPrice *this.discount).toFixed(1).toString();
 		if(this.ordervo.orderData){
 			this.ordervo.orderData.itemNumber=parseInt(this.inputnum.text);
 			this.ordervo.orderData.item_payPrice=parseFloat((parseInt(this.inputnum.text)*this.ordervo.orderPrice *this.discount).toFixed(1));
+			this.ordervo.orderData.totalMeasureNum=(this.curproductvo.getTotalMeasureNum(this.finalWidth/100,this.finalHeight/100)*this.ordervo.orderData.itemNumber).toFixed(2);
 		}
 		EventCenter.instance.event("UPDATE_ORDER_ITEM_TECH");
 	}
@@ -82673,7 +83257,8 @@ var PicOrderItem=(function(_super){
 				this.updateOrderDataPrice();
 				var area=(this.finalHeight *this.finalWidth)/10000;
 				var perimeter=(this.finalHeight+this.finalWidth)*2/100;
-				this.total.text=(parseInt(this.inputnum.text)*this.curproductvo.getTotalPrice(this.finalWidth/100,this.finalHeight/100,false,this.ordervo,true)*this.discount).toFixed(1)+"";
+				this.total.text=(parseInt(this.inputnum.text)*this.curproductvo.getTotalPrice(this.finalWidth/100,this.finalHeight/100,false,this.ordervo,false)*this.discount).toFixed(1)+"";
+				this.unitPrice.text=this.ordervo.orderData.unitPrice;
 			}
 		}
 	}
@@ -82716,6 +83301,9 @@ var PicOrderItem=(function(_super){
 			this.ordervo.orderData.one_mat_cost=this.curproductvo.getMaterialPrice(this.finalWidth/100,this.finalHeight/100,false,this.ordervo);
 			var cost=this.curproductvo.getProcessAndGrossPrices(this.finalWidth/100,this.finalHeight/100,false,this.ordervo);
 			this.ordervo.orderData.one_proc_cost=cost[0];
+			this.ordervo.orderData.unitPrice=this.ordervo.orderPrice-this.curproductvo.getAllAttachPrice(this.finalWidth/100,this.finalHeight/100,false,this.ordervo);
+			this.ordervo.orderData.unitPrice=this.ordervo.orderData.unitPrice/(this.finalWidth/100*this.finalHeight/100);
+			this.ordervo.orderData.unitPrice=this.ordervo.orderData.unitPrice.toFixed(2);
 			this.ordervo.orderData.oneDiscountGrossMargin=cost[1];
 			this.ordervo.orderData.oneNoDiscountGrossMargin=cost[2];
 		}
@@ -82764,6 +83352,8 @@ var PicOrderItem=(function(_super){
 		orderitemdata.oneNoDiscountGrossMargin=cost[2];
 		orderitemdata.measureUnit=productVo.getFirstTechMeasureUnit();
 		orderitemdata.totalMeasureNum=(productVo.getTotalMeasureNum(this.finalWidth/100,this.finalHeight/100)*orderitemdata.itemNumber).toFixed(2);
+		orderitemdata.discountType=this.curproductvo.discountPolicy;
+		orderitemdata.fixedDiscount=this.curproductvo.isFixedCustomerRatio;
 		var tempstr="";
 		var hasfinddot=false;
 		for(var i=this.ordervo.picinfo.directName.length-1;i >=0;i--){
@@ -82791,10 +83381,11 @@ var PicOrderItem=(function(_super){
 	}
 
 	__proto.getProcessPrice=function(){
-		if(this.curproductvo !=null)
+		if(this.curproductvo !=null && this.curproductvo.discountPolicy==1)
 			return this.curproductvo.getProcessPrice(this.finalWidth/100,this.finalHeight/100,this.ordervo)*parseInt(this.inputnum.text);
-		else
-		return 0;
+		else if(this.curproductvo !=null && this.curproductvo.discountPolicy==2)
+		return this.curproductvo.getNoDiscountAndTaxTotalPrice(this.finalWidth/100,this.finalHeight/100,false,this.ordervo)*parseInt(this.inputnum.text);
+		else return 0;
 	}
 
 	__proto.checkCanOrder=function(){
@@ -82993,6 +83584,11 @@ var OrderCheckListItem=(function(_super){
 			this.productnum.text=detail.orderItemList.length+"";
 			if(Userdata.instance.isHidePrice())
 				this.paymoney.text="****";
+			this.clientSn.text=detail.outOrderNo;
+			this.deliverySn.text="";
+			if(detail.packageList !=null &&detail.packageList.length > 0){
+				this.cnee.text=detail.packageList[0].consignee;
+			}
 			this.detailbtn.on("click",this,this.onShowDetail);
 			this.deletebtn.on("click",this,this.onClickDelete);
 			this.payagain.on("click",this,this.onClickPay);
@@ -83075,121 +83671,138 @@ var OrderCheckListItem=(function(_super){
 
 	__proto.deleteOrderBack=function(data){
 		var result=JSON.parse(data);
-		if(result.data.code==0){
+		if(result.code=="0"){
 			EventCenter.instance.event("DELETE_ORDER_BACK");
 		}
-		else if(result.data.code==1){
-			var detail=JSON.parse(this.orderdata.detail);
-			ViewManager.showAlert("订单已开始生产，请联系厂家取消订单，联系电话"+detail.contact_phone);
-		}
-		else{
-			ViewManager.showAlert("撤回订单失败");
-		}
 	}
 
-	__proto.onClickPay=function(){
-		var _$this=this;
-		var orderinfo=JSON.parse(this.orderdata.detail);
-		var ordertime=new Date(Date.parse(UtilTool.convertDateStr(orderinfo.payTime)));
-		var passtime=(new Date()).getTime()-ordertime.getTime()+8 *3600 *1000;
-		if(passtime > 3600 *24 *5 *1000){
-			ViewManager.instance.openView("VIEW_POPUPDIALOG",false,{msg:"超过5天的订单不能重新支付"});
-			return;
-		}
-		if(PaintOrderModel.instance.allManuFacutreMatProcPrice[orderinfo.manufacturerCode]==null){
-			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/getmatprocprice?manufacturer_code="+orderinfo.manufacturerCode,this,function(dataStr){
-				PaintOrderModel.instance.initManuFacuturePrice(orderinfo.manufacturerCode,dataStr);
-				_$this.requestAvailableDate(orderinfo);
-			},null,null);
-		}
-		else{
-			this.requestAvailableDate(orderinfo);
-		}
+	/*else if(result.code=="1"){
+	var detail:Object=JSON.parse(orderdata.detail);
+	ViewManager.showAlert("订单已开始生产，请联系厂家取消订单，联系电话"+detail.contact_phone);
+}
+
+
+else{
+	ViewManager.showAlert("撤回订单失败");
+}*/
+
+
+__proto.onClickPay=function(){
+	var _$this=this;
+	var orderinfo=JSON.parse(this.orderdata.detail);
+	var ordertime=new Date(Date.parse(UtilTool.convertDateStr(orderinfo.payTime)));
+	var passtime=(new Date()).getTime()-ordertime.getTime()+8 *3600 *1000;
+	if(passtime > 3600 *24 *5 *1000){
+		ViewManager.instance.openView("VIEW_POPUPDIALOG",false,{msg:"超过5天的订单不能重新支付"});
+		return;
 	}
 
-	__proto.requestAvailableDate=function(orderinfo){
-		var itemlist=orderinfo.orderItemList;
-		for(var i=0;i < itemlist.length;i++){
-			delete itemlist[i].lefttime;
-			delete itemlist[i].deliveryDate;
-			delete itemlist[i].isUrgent;
-		}
-		PaintOrderModel.instance.finalOrderData=[orderinfo];
-		var defaultPrefer=UtilTool.getLocalVar("timePrefer","2");
-		if(parseInt(defaultPrefer)< 2)
-			defaultPrefer="2";
-		PaintOrderModel.instance.curTimePrefer=parseInt(defaultPrefer);
-		var datas=PaintOrderModel.instance.getOrderCapcaityData(orderinfo,PaintOrderModel.instance.curTimePrefer);
-		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/getAvailebleDeliveryDates?",this,this.ongetAvailableDateBack,datas,"post");
+	if(PaintOrderModel.instance.allManuFacutreMatProcPrice[orderinfo.manufacturerCode]==null){
+		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/getmatprocprice?manufacturer_code="+orderinfo.manufacturerCode,this,function(dataStr){
+			PaintOrderModel.instance.initManuFacuturePrice(orderinfo.manufacturerCode,dataStr);
+			_$this.requestAvailableDate(orderinfo);
+		},null,null);
 	}
 
-	__proto.ongetAvailableDateBack=function(data){
-		if(this.destroyed)
-			return;
-		var result=JSON.parse(data);
-		var result=JSON.parse(data);
-		if(!result.hasOwnProperty("status")){
-			var alldates=result;
-			for(var i=0;i < alldates.length;i++){
-				var currentdate=alldates[i].current_date;
-				var curtime=Date.parse(currentdate.replace("-","/"));
-				TimeManager.instance.serverDate=curtime/1000;
-				currentdate=currentdate.split(" ")[0];
-				PaintOrderModel.instance.currentDayStr=currentdate;
-				var orderdataList=PaintOrderModel.instance.getProductOrderDataList(alldates[i].orderItem_sn);
-				for(var k=0;k < orderdataList.length;k++){
-					var orderdata=orderdataList[k];
-					PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn]={};
-					PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn].deliveryDateList=[];
-					if(orderdata !=null && alldates[i].default_deliveryDate !=null && alldates[i].default_deliveryDate !=""){
-						orderdata.deliveryDate=alldates[i].default_deliveryDate;
-						orderdata.isUrgent=(orderdata.deliveryDate==currentdate && PaintOrderModel.instance.curTimePrefer==1)?1:0;
-						orderdata.lefttime=150;
+	else{
+		this.requestAvailableDate(orderinfo);
+	}
+
+}
+
+
+__proto.requestAvailableDate=function(orderinfo){
+	var itemlist=orderinfo.orderItemList;
+	for(var i=0;i < itemlist.length;i++){
+		delete itemlist[i].lefttime;
+		delete itemlist[i].deliveryDate;
+		delete itemlist[i].isUrgent;
+	}
+
+	PaintOrderModel.instance.finalOrderData=[orderinfo];
+	var defaultPrefer=UtilTool.getLocalVar("timePrefer","2");
+	if(parseInt(defaultPrefer)< 2)
+		defaultPrefer="2";
+	PaintOrderModel.instance.curTimePrefer=parseInt(defaultPrefer);
+	var datas=PaintOrderModel.instance.getOrderCapcaityData(orderinfo,PaintOrderModel.instance.curTimePrefer);
+	HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"business/getAvailebleDeliveryDates?",this,this.ongetAvailableDateBack,datas,"post");
+}
+
+
+__proto.ongetAvailableDateBack=function(data){
+	if(this.destroyed)
+		return;
+	var result=JSON.parse(data);
+	var result=JSON.parse(data);
+	if(!result.hasOwnProperty("status")){
+		var alldates=result;
+		for(var i=0;i < alldates.length;i++){
+			var currentdate=alldates[i].current_date;
+			var curtime=Date.parse(currentdate.replace("-","/"));
+			TimeManager.instance.serverDate=curtime/1000;
+			currentdate=currentdate.split(" ")[0];
+			PaintOrderModel.instance.currentDayStr=currentdate;
+			var orderdataList=PaintOrderModel.instance.getProductOrderDataList(alldates[i].orderItem_sn);
+			for(var k=0;k < orderdataList.length;k++){
+				var orderdata=orderdataList[k];
+				PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn]={};
+				PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn].deliveryDateList=[];
+				if(orderdata !=null && alldates[i].default_deliveryDate !=null && alldates[i].default_deliveryDate !=""){
+					orderdata.deliveryDate=alldates[i].default_deliveryDate;
+					orderdata.isUrgent=(orderdata.deliveryDate==currentdate && PaintOrderModel.instance.curTimePrefer==1)?1:0;
+					orderdata.lefttime=150;
+				}
+				for(var j=0;j < alldates[i].deliveryDateList.length;j++){
+					if(alldates[i].deliveryDateList[j].urgent==false){
+						if(alldates[i].deliveryDateList[j].discount==0)
+							alldates[i].deliveryDateList[j].discount=1;
+						PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn].deliveryDateList.push(alldates[i].deliveryDateList[j]);
+						if(orderdata.deliveryDate==alldates[i].deliveryDateList[j].availableDate && orderdata.isUrgent==false){
+							orderdata.discount=alldates[i].deliveryDateList[j].discount;
+						}
 					}
-					for(var j=0;j < alldates[i].deliveryDateList.length;j++){
-						if(alldates[i].deliveryDateList[j].urgent==false){
-							if(alldates[i].deliveryDateList[j].discount==0)
-								alldates[i].deliveryDateList[j].discount=1;
-							PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn].deliveryDateList.push(alldates[i].deliveryDateList[j]);
-							if(orderdata.deliveryDate==alldates[i].deliveryDateList[j].availableDate && orderdata.isUrgent==false){
-								orderdata.discount=alldates[i].deliveryDateList[j].discount;
-							}
+					else if(currentdate==alldates[i].deliveryDateList[j].availableDate){
+						if(alldates[i].deliveryDateList[j].discount==0)
+							alldates[i].deliveryDateList[j].discount=1;
+						if(orderdata.deliveryDate==alldates[i].deliveryDateList[j].availableDate && orderdata.isUrgent){
+							orderdata.discount=alldates[i].deliveryDateList[j].discount;
 						}
-						else if(currentdate==alldates[i].deliveryDateList[j].availableDate){
-							if(alldates[i].deliveryDateList[j].discount==0)
-								alldates[i].deliveryDateList[j].discount=1;
-							if(orderdata.deliveryDate==alldates[i].deliveryDateList[j].availableDate && orderdata.isUrgent){
-								orderdata.discount=alldates[i].deliveryDateList[j].discount;
-							}
-							PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn].urgentDate=alldates[i].deliveryDateList[j];
-						}
+						PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn].urgentDate=alldates[i].deliveryDateList[j];
 					}
 				}
 			}
-			EventCenter.instance.event("SHOW_CONTENT_PANEL",[ChooseDeliveryTimePanelUI,0,{orders:PaintOrderModel.instance.finalOrderData[0].orderItemList,delaypay:true,firstOrder:this.orderdata.kind==1,customerName:this.orderdata.customerName,defaultPayType:this.orderdata.customerPayment}]);
 		}
+		EventCenter.instance.event("SHOW_CONTENT_PANEL",[ChooseDeliveryTimePanelUI,0,{orders:PaintOrderModel.instance.finalOrderData[0].orderItemList,delaypay:true,firstOrder:this.orderdata.kind==1,customerName:this.orderdata.customerName,defaultPayType:this.orderdata.customerPayment}]);
 	}
 
-	__proto.onClickRetry=function(){
-		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"group/pay-exception-order?",this,this.payMoneyBack,"orderid="+this.orderdata.or_id,"post");
+}
+
+
+__proto.onClickRetry=function(){
+	HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"group/pay-exception-order?",this,this.payMoneyBack,"orderid="+this.orderdata.or_id,"post");
+}
+
+
+__proto.payMoneyBack=function(data){
+	var result=JSON.parse(data);
+	if(result.status==0){
+		ViewManager.showAlert("订单排产成功");
+		EventCenter.instance.event("PAY_ORDER_SUCESS");
 	}
 
-	__proto.payMoneyBack=function(data){
-		var result=JSON.parse(data);
-		if(result.status==0){
-			ViewManager.showAlert("订单排产成功");
-			EventCenter.instance.event("PAY_ORDER_SUCESS");
-		}
-		else{
-			ViewManager.showAlert("订单排产失败，您可以撤回订单，重新下单");
-		}
+	else{
+		ViewManager.showAlert("订单排产失败，您可以撤回订单，重新下单");
 	}
 
-	__proto.onShowSettingView=function(){
-		ViewManager.instance.openView("ORDER_PRICE_SETTING_PANEL",false,this.orderdata);
-	}
+}
 
-	return OrderCheckListItem;
+
+__proto.onShowSettingView=function(){
+	ViewManager.instance.openView("ORDER_PRICE_SETTING_PANEL",false,this.orderdata);
+}
+
+
+return OrderCheckListItem;
 })(OrderListItemUI)
 
 
@@ -83648,6 +84261,7 @@ var ProductCategoryItem=(function(_super){
 var DeliveryPackageCell=(function(_super){
 	function DeliveryPackageCell(){
 		this.deliveryData=null;
+		this.kuaidinum="";
 		DeliveryPackageCell.__super.call(this);
 	}
 
@@ -83659,8 +84273,20 @@ var DeliveryPackageCell=(function(_super){
 		var params={"orderSn":this.deliveryData.deliverySn};
 		HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl+"order/deliveryRecord?",this,this.onGetOrderNumberBack,JSON.stringify(params),"post");
 		this.btn.on("click",this,this.showDeliveryMap);
+		this.copyNo.on("click",this,this.onClickCopy);
 	}
 
+	__proto.onClickCopy=function(){
+		var dateInput=Browser.document.createElement("input");
+		dateInput.type="text";
+		dateInput.value=this.kuaidinum;
+		Browser.document.body.appendChild(dateInput);
+		dateInput.select();
+		window.document.execCommand('copy');
+		Browser.document.body.removeChild(dateInput);
+	}
+
+	//添加到舞台
 	__proto.onGetOrderNumberBack=function(data){
 		if(this.destroyed)
 			return;
@@ -83668,6 +84294,7 @@ var DeliveryPackageCell=(function(_super){
 		if(result.code=="0"){
 			if(result.data.data.expressname !=null){
 				this.btn.label=this.deliveryData.packageName+"\n"+result.data.data.expressname+"\n订单号:"+result.data.data.kuaidinum;
+				this.kuaidinum=result.data.data.kuaidinum;
 			}
 		}
 	}
@@ -83679,7 +84306,7 @@ var DeliveryPackageCell=(function(_super){
 
 	__proto.onGetOrderDeliveryBack=function(data){
 		var result=JSON.parse(data);
-		if(result.code=="0"){
+		if(result.code=="0" && result.data.code==0){
 			var url=result.data.data.trailUrl;
 			if(url==null || url==""){
 				ViewManager.showAlert("已打包，待取件");
@@ -83687,6 +84314,8 @@ var DeliveryPackageCell=(function(_super){
 			}
 			Browser.window.open(url,null,null,true);
 		}
+		else
+		ViewManager.showAlert(result.data.message);
 	}
 
 	return DeliveryPackageCell;
@@ -83858,6 +84487,8 @@ var ChooseDelTimeOrderItem=(function(_super){
 				PaintOrderModel.instance.availableDeliveryDates[alldates[i].orderItem_sn]={};
 				PaintOrderModel.instance.availableDeliveryDates[alldates[i].orderItem_sn].deliveryDateList=[];
 				for(var j=0;j < alldates[i].deliveryDateList.length;j++){
+					if(this.orderdata.fixedDiscount)
+						alldates[i].deliveryDateList[j].discount=1;
 					if(alldates[i].deliveryDateList[j].urgent==false){
 						if(alldates[i].deliveryDateList[j].discount==0)
 							alldates[i].deliveryDateList[j].discount=1;
@@ -83972,6 +84603,9 @@ var ChooseDelTimeOrderItem=(function(_super){
 		var disoucntprocessPrice=this.orderdata.discountProcessPrice *this.orderdata.itemNumber;
 		var materialPrice=this.orderdata.materialPrice *this.orderdata.itemNumber;
 		if(this.orderdata.isUrgent==1 || this.orderdata.deliveryDate !=null){
+			if(this.orderdata.discountType==2)
+				this.pricetext.text=((disoucntprocessPrice+materialPrice)*this.orderdata.discount).toFixed(1);
+			else
 			this.pricetext.text=(disoucntprocessPrice*this.orderdata.discount+materialPrice).toFixed(1);
 		}
 		else
@@ -84266,17 +84900,31 @@ var ImageCutItem=(function(_super){
 		var finalheight=this.cutdata.finalHeight;
 		var border=this.cutdata.border;
 		this.borderimg.visible=border > 0;
-		this.horiCutWidthRdo.labels=this.cutdata.cutLength.join(",");
-		this.vertCutWidthRdo.labels=this.cutdata.cutLength.join(",");
+		if(this.cutdata.avgCutOrMatCut==0){
+			this.horiCutWidthRdo.labels=this.cutdata.cutLength.join(",");
+			this.vertCutWidthRdo.labels=this.cutdata.cutLength.join(",");
+		}
+		else{
+			this.horiCutWidthRdo.labels=OrderConstant.matCutLength.join(",");
+			this.vertCutWidthRdo.labels=OrderConstant.matCutLength.join(",");
+		}
 		this.horiCutWidthRdo.selectedIndex=0;
-		this.horiCutLen=this.cutdata.cutLength[0];
+		if(this.cutdata.avgCutOrMatCut==0)
+			this.horiCutLen=this.cutdata.cutLength[0];
+		else
+		this.horiCutLen=OrderConstant.matCutLength[0];
 		this.horiRdoBox.visible=(this.cutdata.orderitemvo.cutDirect==0 || this.cutdata.orderitemvo.cutDirect==2);
 		this.vertRdoBox.visible=(this.cutdata.orderitemvo.cutDirect==1 || this.cutdata.orderitemvo.cutDirect==2);
 		if(this.cutdata.cutLength.length > 1 && this.cuttype==2)
 			this.vertCutWidthRdo.selectedIndex=1;
 		else
 		this.vertCutWidthRdo.selectedIndex=0;
-		this.vertCutLen=this.cutdata.cutLength[this.vertCutWidthRdo.selectedIndex];
+		if(this.cutdata.avgCutOrMatCut==0)
+			this.vertCutLen=this.cutdata.cutLength[this.vertCutWidthRdo.selectedIndex];
+		else{
+			this.vertCutWidthRdo.selectedIndex=0;
+			this.vertCutLen=OrderConstant.matCutLength[0];
+		}
 		if(finalwidth > finalheight){
 			this.borderimg.width=375;
 			this.borderimg.height=375*(finalheight+border)/(finalwidth+border);
@@ -84412,11 +85060,21 @@ var ImageCutItem=(function(_super){
 		if((this.cuttype==0 || this.cuttype==2)&& changeDirect==0){
 			var leasCutNum=Math.ceil((this.cutdata.finalWidth+this.cutdata.border)/this.horiCutLen);
 			if(this.cutdata.orderitemvo.vCutnum > leasCutNum || this.cuttype !=2){
-				cutlen=(this.cutdata.finalWidth+this.cutdata.border)/this.cutdata.orderitemvo.vCutnum;
-				cutlen=parseFloat(cutlen.toFixed(2));
 				this.cutdata.orderitemvo.vEachCutLength=[];
-				for(var j=0;j < this.cutdata.orderitemvo.vCutnum;j++)
-				this.cutdata.orderitemvo.vEachCutLength.push(cutlen);
+				if(this.cutdata.orderitemvo.vCutnum==leasCutNum && this.cutdata.avgCutOrMatCut==1){
+					for(var j=0;j < this.cutdata.orderitemvo.vCutnum;j++){
+						if(j < this.cutdata.orderitemvo.vCutnum-1)
+							this.cutdata.orderitemvo.vEachCutLength.push(this.horiCutLen);
+						else
+						this.cutdata.orderitemvo.vEachCutLength.push(this.cutdata.finalWidth+this.cutdata.border-this.horiCutLen *(this.cutdata.orderitemvo.vCutnum-1));
+					}
+				}
+				else{
+					cutlen=(this.cutdata.finalWidth+this.cutdata.border)/this.cutdata.orderitemvo.vCutnum;
+					cutlen=parseFloat(cutlen.toFixed(2));
+					for(var j=0;j < this.cutdata.orderitemvo.vCutnum;j++)
+					this.cutdata.orderitemvo.vEachCutLength.push(cutlen);
+				}
 			}
 			else{
 				this.cutdata.orderitemvo.vEachCutLength=[];
@@ -84431,11 +85089,21 @@ var ImageCutItem=(function(_super){
 		if((this.cuttype==1 || this.cuttype==2)&& changeDirect==1){
 			var leasCutNum=Math.ceil((this.cutdata.finalHeight+this.cutdata.border)/this.vertCutLen);
 			if(this.cutdata.orderitemvo.hCutnum > leasCutNum || this.cuttype !=2){
-				cutlen=(this.cutdata.finalHeight+this.cutdata.border)/this.cutdata.orderitemvo.hCutnum;
-				cutlen=parseFloat(cutlen.toFixed(2));
 				this.cutdata.orderitemvo.hEachCutLength=[];
-				for(var j=0;j < this.cutdata.orderitemvo.hCutnum;j++)
-				this.cutdata.orderitemvo.hEachCutLength.push(cutlen);
+				if(this.cutdata.orderitemvo.hCutnum==leasCutNum && this.cutdata.avgCutOrMatCut==1){
+					for(var j=0;j < this.cutdata.orderitemvo.hCutnum;j++){
+						if(j < this.cutdata.orderitemvo.hCutnum-1)
+							this.cutdata.orderitemvo.hEachCutLength.push(this.vertCutLen);
+						else
+						this.cutdata.orderitemvo.hEachCutLength.push(this.cutdata.finalHeight+this.cutdata.border-this.vertCutLen *(this.cutdata.orderitemvo.hCutnum-1));
+					}
+				}
+				else{
+					cutlen=(this.cutdata.finalHeight+this.cutdata.border)/this.cutdata.orderitemvo.hCutnum;
+					cutlen=parseFloat(cutlen.toFixed(2));
+					for(var j=0;j < this.cutdata.orderitemvo.hCutnum;j++)
+					this.cutdata.orderitemvo.hEachCutLength.push(cutlen);
+				}
 			}
 			else{
 				this.cutdata.orderitemvo.hEachCutLength=[];
@@ -84482,9 +85150,12 @@ var ImageCutItem=(function(_super){
 		var finalwidth=this.cutdata.finalWidth+this.cutdata.border;
 		var finalheight=this.cutdata.finalHeight+this.cutdata.border;
 		var maxwidth=this.horiCutLen;
+		if(this.cutdata.avgCutOrMatCut==1)
+			maxwidth=OrderConstant.matCutLength[0];
 		this.leastCutNum=Math.ceil(finalwidth/maxwidth);
 		for(var i=0;i < 5;i++){
 			this.horiCutNumBtnList[i].label=(this.leastCutNum+i)+"";
+			this.horiCutNumBtnList[i].selected=false;
 		}
 		if(this.cuttype==0 || this.cuttype==2){
 			if(this.cutdata.orderitemvo.cutDirect==0 || this.cutdata.orderitemvo.cutDirect==2){
@@ -84493,9 +85164,12 @@ var ImageCutItem=(function(_super){
 			}
 		}
 		maxwidth=this.vertCutLen;
+		if(this.cutdata.avgCutOrMatCut==1)
+			maxwidth=OrderConstant.matCutLength[0];
 		this.leastCutNum=Math.ceil(finalheight/maxwidth);
 		for(var i=0;i < 5;i++){
 			this.vertCutNumBtnList[i].label=(this.leastCutNum+i)+"";
+			this.vertCutNumBtnList[i].selected=false;
 		}
 		if(this.cuttype==1 || this.cuttype==2){
 			if(this.cutdata.orderitemvo.cutDirect==1 || this.cutdata.orderitemvo.cutDirect==2){
@@ -84552,7 +85226,10 @@ var ImageCutItem=(function(_super){
 	}
 
 	__proto.onChangeHoriCutLength=function(){
-		this.horiCutLen=this.cutdata.cutLength[this.horiCutWidthRdo.selectedIndex];
+		if(this.cutdata.avgCutOrMatCut==0)
+			this.horiCutLen=this.cutdata.cutLength[this.horiCutWidthRdo.selectedIndex];
+		else
+		this.horiCutLen=OrderConstant.matCutLength[this.horiCutWidthRdo.selectedIndex];
 		var finalwidth=this.cutdata.finalWidth+this.cutdata.border;
 		this.leastCutNum=Math.ceil(finalwidth/this.horiCutLen);
 		this.cutdata.orderitemvo.vCutnum=this.leastCutNum;
@@ -84562,7 +85239,7 @@ var ImageCutItem=(function(_super){
 		cutlen=parseFloat(cutlen.toFixed(2));
 		this.cutdata.orderitemvo.vEachCutLength=[];
 		for(var j=0;j < this.cutdata.orderitemvo.vCutnum;j++){
-			if(this.cuttype==2){
+			if(this.cuttype==2 || this.cutdata.avgCutOrMatCut==1){
 				if(j < this.cutdata.orderitemvo.vCutnum-1)
 					this.cutdata.orderitemvo.vEachCutLength.push(this.horiCutLen);
 				else
@@ -84591,7 +85268,10 @@ var ImageCutItem=(function(_super){
 	}
 
 	__proto.onChangeVertCutLength=function(){
-		this.vertCutLen=this.cutdata.cutLength[this.vertCutWidthRdo.selectedIndex];
+		if(this.cutdata.avgCutOrMatCut==0)
+			this.vertCutLen=this.cutdata.cutLength[this.vertCutWidthRdo.selectedIndex];
+		else
+		this.vertCutLen=OrderConstant.matCutLength[this.horiCutWidthRdo.selectedIndex];
 		var finalheight=this.cutdata.finalHeight+this.cutdata.border;
 		this.leastCutNum=Math.ceil(finalheight/this.vertCutLen);
 		this.cutdata.orderitemvo.hCutnum=this.leastCutNum;
@@ -84601,7 +85281,7 @@ var ImageCutItem=(function(_super){
 		cutlen=parseFloat(cutlen.toFixed(2));
 		this.cutdata.orderitemvo.hEachCutLength=[];
 		for(var j=0;j < this.cutdata.orderitemvo.hCutnum;j++){
-			if(this.cuttype==2){
+			if(this.cuttype==2 || this.cutdata.avgCutOrMatCut==1){
 				if(j < this.cutdata.orderitemvo.hCutnum-1)
 					this.cutdata.orderitemvo.hEachCutLength.push(this.vertCutLen);
 				else

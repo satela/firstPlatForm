@@ -56,7 +56,11 @@ package script.workpanel
 				
 			});
 			uiSkin.orderBtn.on(Event.CLICK,this,function(){
-				
+//				if(Userdata.instance.userAccount == "13564113173")
+//				{
+//					var ss:String;
+//					trace("sss:" + ss.length);
+//				}
 				EventCenter.instance.event(EventCenter.SHOW_CONTENT_PANEL,[OrderTypePanelUI,0]);
 				
 			});

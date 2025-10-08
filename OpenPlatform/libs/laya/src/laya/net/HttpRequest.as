@@ -61,8 +61,9 @@ package laya.net {
 					http.setRequestHeader(headers[i++], headers[i]);
 				}
 			} else if (!Render.isConchApp) {
-				if (!data || data is String) http.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
-				else http.setRequestHeader("Content-Type", "application/json");
+				//if (!data || data is String) http.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+				//else http.setRequestHeader("Content-Type", "application/json");
+				http.setRequestHeader("Content-Type", "application/json");
 			}
 			
 			if(Userdata.instance.isLogin)

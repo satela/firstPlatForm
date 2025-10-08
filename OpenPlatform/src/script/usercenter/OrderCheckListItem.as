@@ -145,6 +145,13 @@ package script.usercenter
 					this.paymoney.text = "****";
 				//this.paymoney.visible = Userdata.instance.accountType == 1;
 				
+				this.clientSn.text = detail.outOrderNo;
+				this.deliverySn.text = "";
+				if( detail.packageList != null &&detail.packageList.length > 0)
+				{
+					this.cnee.text = detail.packageList[0].consignee;
+				}
+				
 				this.detailbtn.on(Event.CLICK,this,onShowDetail);
 				this.deletebtn.on(Event.CLICK,this,onClickDelete);
 				this.payagain.on(Event.CLICK,this,onClickPay);
@@ -265,11 +272,11 @@ package script.usercenter
 		private function deleteOrderBack(data:Object):void
 		{
 			var result:Object = JSON.parse(data as String);
-			if(result.data.code == 0)
+			if(result.code == "0")
 			{
 				EventCenter.instance.event(EventCenter.DELETE_ORDER_BACK);
 			}
-			else if( result.data.code == 1)
+			/*else if( result.code == "1")
 			{
 				var detail:Object = JSON.parse(orderdata.detail);
 
@@ -277,11 +284,8 @@ package script.usercenter
 			}
 			else
 			{
-				//var detail:Object = JSON.parse(orderdata.or_text);
-				
-				//ViewManager.showAlert("订单已开始生产，请联系厂家取消订单，联系电话" + detail.contact_phone);
 				ViewManager.showAlert("撤回订单失败");
-			}
+			}*/
 		}
 		
 		private function onClickPay():void

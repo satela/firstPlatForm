@@ -306,7 +306,7 @@ package script.order
 		private function seletPicToOrder(data:Array):void
 		{
 			var fvo:PicInfoVo = data[0];
-			if(!UtilTool.checkFileIsImg(fvo) ||  fvo.picPhysicWidth == 0)
+			if((!UtilTool.checkFileIsImg(fvo) ||  fvo.picPhysicWidth == 0) && fvo.picClass.toLocaleLowerCase() != "plt")
 				return;
 			if(param is MaterialItemVo)
 			{
@@ -322,7 +322,7 @@ package script.order
 				{
 					if(PaintOrderModel.instance.curSelectOrderItem != null)
 						var picinfo:PicInfoVo = PaintOrderModel.instance.curSelectOrderItem.ordervo.picinfo;
-					if(picinfo != null)
+					if(picinfo != null && fvo.picClass.toLocaleLowerCase() != "plt")
 					{
 						var xdif:Number = Math.abs(picinfo.picPhysicWidth - fvo.picPhysicWidth)/picinfo.picPhysicWidth;
 						var ydif:Number = Math.abs(picinfo.picPhysicHeight - fvo.picPhysicHeight)/picinfo.picPhysicHeight;

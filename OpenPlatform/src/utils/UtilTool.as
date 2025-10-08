@@ -631,69 +631,190 @@ package utils
 			return temp;
 			
 		}
-		public static function getPaintingPrice(unitprice:Number,baseprice:Number,ratio:Number,picwidth:Number,picheight:Number):Number
+		public static function getPaintingPrice(unitprice:Number,baseprice:Number,ratio:Number,picwidth:Number,picheight:Number,policy:int):Number
 		{
 			if(ratio != NaN)
-				return baseprice + unitprice * ratio * picwidth * picheight;
+			{
+				if(policy == OrderConstant.PRICE_ADD_ALL)
+					return baseprice + unitprice * ratio * picwidth * picheight;
+				else
+					return (unitprice * ratio * picwidth * picheight) > baseprice?unitprice * ratio * picwidth * picheight:baseprice;
+				
+			}
 			else
-				return baseprice + unitprice * 1 * picwidth * picheight;
+			{
+				if(policy == OrderConstant.PRICE_ADD_ALL)
+					return baseprice + unitprice * picwidth * picheight;
+				else
+					return (unitprice * picwidth * picheight) > baseprice?unitprice * picwidth * picheight:baseprice;
+
+				
+			}
 
 		}
-		public static function getProcessPrice(picwidth:Number,picheight:Number,unit:String,unitprice:Number,baseprice:Number):Number
+		public static function getProcessPrice(picwidth:Number,picheight:Number,unit:String,unitprice:Number,baseprice:Number,pricePolicy:int,gross_unit:*):Number
 		{
 			if(unitprice < 0)
 				return 0;
-			
+			var unitTotal:Number = 0;
+			var grossTotal:Number = 0;
 			if(unit == OrderConstant.MEASURE_UNIT_FOUR_SIDE)
 			{
 				var perimeter:Number = 2 * (picwidth + picheight);
-				return baseprice + unitprice*perimeter;
+				unitTotal = unitprice*perimeter;
+				if(gross_unit != null && gross_unit != "")
+				grossTotal = gross_unit*perimeter;
+				
 			}
 			else if(unit == OrderConstant.MEASURE_UNIT_LONG_SIDE)
 			{
 				var longside:Number = Math.max(picwidth,picheight);
-				return baseprice + unitprice*longside;
+				unitTotal = unitprice*longside;
+				if(gross_unit != null && gross_unit != "")
+				grossTotal = gross_unit*longside;
+
 			}
 			else if(unit == OrderConstant.MEASURE_UNIT_TOP_BOTTOM)
 			{
 				var btsum:Number = picwidth + picwidth;
-				return baseprice + unitprice*btsum;
+				unitTotal = unitprice*btsum;
+				if(gross_unit != null && gross_unit != "")
+				grossTotal = gross_unit*btsum;
+
 			}
 			else if(unit == OrderConstant.MEASURE_UNIT_LEFT_RIGHT)
 			{
 				var lrsum:Number = picheight + picheight;
-				return baseprice + unitprice*lrsum;
+				unitTotal = unitprice*lrsum;
+				if(gross_unit != null && gross_unit != "")
+				grossTotal = gross_unit*lrsum;
+
 			}
 			else if(unit == OrderConstant.MEASURE_UNIT_LONG_TWO_SIDE)
 			{
 				var longside:Number = Math.max(picwidth,picheight);
-				return baseprice + unitprice*longside;
+				unitTotal = unitprice*longside;
+				if(gross_unit != null && gross_unit != "")
+				grossTotal = gross_unit*longside;
+
 			}
 			else if(unit == OrderConstant.MEASURE_UNIT_PERIMETER)
 			{
 				 perimeter = 2 * (picwidth + picheight);
-				return baseprice + unitprice*perimeter;
+				 unitTotal = unitprice*perimeter;
+				 if(gross_unit != null && gross_unit != "")
+				 grossTotal = gross_unit*perimeter;
+
 			}
 			else if(unit == OrderConstant.MEASURE_UNIT_AREA)
 			{
 				var area:Number = picwidth * picheight;
-				return baseprice + unitprice*area;
+				unitTotal = unitprice*area;
+				if(gross_unit != null && gross_unit != "")
+				grossTotal = gross_unit*area;
+
 			}
 			else if(unit == OrderConstant.MEASURE_UNIT_LEFT_HEIGHT || unit == OrderConstant.MEASURE_UNIT_RIGHT_HEIGHT)
 			{
 				var len:Number = picheight;
-				return baseprice + unitprice*len;
+				unitTotal =  unitprice*len;
+				if(gross_unit != null && gross_unit != "")
+				grossTotal = gross_unit*len;
+
 			}
 			else if(unit == OrderConstant.MEASURE_UNIT_TOP_LEN || unit == OrderConstant.MEASURE_UNIT_BOTTOM_LEN)
 			{
 				var len:Number = picwidth;
-				return baseprice + unitprice*len;
+				unitTotal = unitprice*len;
+				if(gross_unit != null && gross_unit != "")
+				grossTotal = gross_unit*len;
+
 			}
 			else if(isMeasureUnitByNum(unit))
 			{				
 				return  unitprice;
 			}
 			else return 0;
+			if(pricePolicy == OrderConstant.PRICE_ADD_ALL)
+				return baseprice + unitTotal;
+			else
+			{
+				return unitTotal+grossTotal > baseprice ? unitTotal:(baseprice-grossTotal);
+			}
+		}
+		
+		public static function getGrossPrice(picwidth:Number,picheight:Number,unit:String,unitprice:Number):Number
+		{
+			if(unitprice < 0)
+				return 0;
+			var unitTotal:Number = 0;
+			if(unit == OrderConstant.MEASURE_UNIT_FOUR_SIDE)
+			{
+				var perimeter:Number = 2 * (picwidth + picheight);
+				unitTotal = unitprice*perimeter;
+				
+			}
+			else if(unit == OrderConstant.MEASURE_UNIT_LONG_SIDE)
+			{
+				var longside:Number = Math.max(picwidth,picheight);
+				unitTotal = unitprice*longside;
+				
+				
+			}
+			else if(unit == OrderConstant.MEASURE_UNIT_TOP_BOTTOM)
+			{
+				var btsum:Number = picwidth + picwidth;
+				unitTotal = unitprice*btsum;
+				
+				
+			}
+			else if(unit == OrderConstant.MEASURE_UNIT_LEFT_RIGHT)
+			{
+				var lrsum:Number = picheight + picheight;
+				unitTotal = unitprice*lrsum;
+				
+				
+			}
+			else if(unit == OrderConstant.MEASURE_UNIT_LONG_TWO_SIDE)
+			{
+				var longside:Number = Math.max(picwidth,picheight);
+				unitTotal = unitprice*longside;
+				
+			}
+			else if(unit == OrderConstant.MEASURE_UNIT_PERIMETER)
+			{
+				perimeter = 2 * (picwidth + picheight);
+				unitTotal = unitprice*perimeter;
+				
+				
+			}
+			else if(unit == OrderConstant.MEASURE_UNIT_AREA)
+			{
+				var area:Number = picwidth * picheight;
+				unitTotal = unitprice*area;
+				
+				
+			}
+			else if(unit == OrderConstant.MEASURE_UNIT_LEFT_HEIGHT || unit == OrderConstant.MEASURE_UNIT_RIGHT_HEIGHT)
+			{
+				var len:Number = picheight;
+				unitTotal =  unitprice*len;
+				
+				
+			}
+			else if(unit == OrderConstant.MEASURE_UNIT_TOP_LEN || unit == OrderConstant.MEASURE_UNIT_BOTTOM_LEN)
+			{
+				var len:Number = picwidth;
+				unitTotal = unitprice*len;
+				
+			}
+			else if(isMeasureUnitByNum(unit))
+			{				
+				return  unitprice;
+			}
+			else return 0;
+			
+			return unitTotal;
 		}
 		
 		public static function getMaterialWight(picwidth:Number,picheight:Number,unit:String,unitweight:Number):Number
@@ -749,7 +870,7 @@ package utils
 			
 		}
 		
-		public static function getYixingPrice(picinfo:PicInfoVo,basePrice:Number,unitPrice:Number,finalwidth:Number,finalheight:Number,unit:String):Number
+		public static function getYixingPrice(picinfo:PicInfoVo,basePrice:Number,unitPrice:Number,finalwidth:Number,finalheight:Number,unit:String,policy:int,gross_unit:Number,gross:Boolean= false):Number
 		{		
 			if(unit == OrderConstant.MEASURE_UNIT_YIXING_CUT)
 			{
@@ -762,8 +883,11 @@ package utils
 				
 				return basePrice * picinfo.relatedRoadNum + linemeter*unitPrice;
 			}
+			else if(!gross)
+				return  getProcessPrice(finalwidth,finalheight,unit,unitPrice,basePrice,policy,gross_unit);
 			else
-				return  getProcessPrice(finalwidth,finalheight,unit,unitPrice,basePrice);
+				return getGrossPrice(finalwidth,finalheight,unit,unitPrice);
+				
 		}
 		
 		public static function getAvgCutPrice(orderitem:PicOrderItemVo,basePrice:Number,unitPrice:Number,finalwidth:Number,finalheight:Number):Number
@@ -988,7 +1112,7 @@ package utils
 		
 		public static function needChooseAttachPic(matvo:MaterialItemVo):Boolean
 		{
-			if(matvo.attachmentList.indexOf(OrderConstant.ATTACH_PJZZ) >=0 || matvo.attachmentList.indexOf(OrderConstant.ATTACH_PJSM) >=0)
+			if(matvo.attachmentList.indexOf(OrderConstant.ATTACH_PJZZ) >=0 || matvo.attachmentList.indexOf(OrderConstant.ATTACH_PJSM) >=0 ||  matvo.attachmentList.indexOf(OrderConstant.ATTACH_PLT) >=0)
 				return true;
 			else
 				return false;

@@ -45,7 +45,7 @@ package script.order
 			
 			uiSkin.mainpanel.vScrollBarSkin = "";
 			uiSkin.mainpanel.hScrollBarSkin = "";
-
+			attachesItems = [];
 			//uiSkin.mainpanel.height = Browser.height;
 			//uiSkin.mainpanel.width = Browser.width;
 			this.uiSkin.height = Browser.clientHeight *1920/Browser.clientWidth;
@@ -240,6 +240,11 @@ package script.order
 		}
 		private function onSureClose(index:int):void
 		{
+			if(attachesItems.length == 0)
+			{
+				ViewManager.showAlert("未获取到附件列表，请等待或者关闭该界面后重新打开。");
+				return;
+			}
 			if(attachesItems.length > 0 &&  (selectAttach == null || selectAttach.length == 0))
 			{
 				ViewManager.showAlert("请选择附件");

@@ -69,8 +69,7 @@ package script.picUpload
 				
 				uiSkin.customListPanel.visible = !uiSkin.customListPanel.visible;
 			})
-			
-			
+						
 			//uiSkin.btnorder.on(Event.CLICK,this,onshowOrder);
 //			createbox = uiSkin.boxNewFolder;
 //			createbox.visible = false;
@@ -146,6 +145,7 @@ package script.picUpload
 				EventCenter.instance.event(EventCenter.SHOW_CONTENT_PANEL,[OrderTypePanelUI,0,curCustomer]);
 				
 			})
+
 			initFileOpen();
 			
 			//uiSkin.selectNum.text = 0 + "";
@@ -180,6 +180,7 @@ package script.picUpload
 			uiSkin.picList.on(Event.MOUSE_OVER,this,onMouseDwons);
 			uiSkin.picList.on(Event.MOUSE_OUT,this,onMouseUpHandler);
 			uiSkin.tifAi.on(Event.CLICK,this,onSetTifAi);
+			//uiSkin.tifAi.visible = false;
 			
 			DirectoryFileModel.instance.haselectPic = {};
 			uiSkin.searchInput.on(Event.INPUT,this,onSearchInput);
@@ -294,42 +295,20 @@ package script.picUpload
 			}
 			for each(var picvo in DirectoryFileModel.instance.haselectPic)
 			{
-				var xdif:Number = Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicWidth - picvo.picPhysicWidth)/DirectoryFileModel.instance.curOperateFile.picPhysicWidth;
-				var ydif:Number = Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicHeight - picvo.picPhysicHeight)/DirectoryFileModel.instance.curOperateFile.picPhysicHeight;
-				
-				if(xdif < 0.01 && ydif < 0.01)
-					originFiles.push(picvo);
+				if((picvo.colorspace as String).toUpperCase() != "GRAY")
+				{
+					var xdif:Number = Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicWidth - picvo.picPhysicWidth)/DirectoryFileModel.instance.curOperateFile.picPhysicWidth;
+					var ydif:Number = Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicHeight - picvo.picPhysicHeight)/DirectoryFileModel.instance.curOperateFile.picPhysicHeight;
+					
+					if(xdif < 0.01 && ydif < 0.01)
+						originFiles.push(picvo);
+				}
 			}
 			paramData.originfiles = originFiles;
 			
 			ViewManager.instance.openView(ViewManager.RELATED_PIC_CHOOSE_PANEL,false,paramData);
 		}
 		
-//		private function getSetRelatedTips():String
-//		{
-//			var i:int=0;
-//			var picInfo:PicInfoVo;
-//			
-//			if(DirectoryFileModel.instance.curOperateFile != null && !DirectoryFileModel.instance.haselectPic.hasOwnProperty(DirectoryFileModel.instance.curOperateFile.fid))
-//			{
-//				DirectoryFileModel.instance.haselectPic[DirectoryFileModel.instance.curOperateFile.fid] = DirectoryFileModel.instance.curOperateFile;
-//			}
-//			
-//			for each(var picinfo:PicInfoVo in DirectoryFileModel.instance.haselectPic)
-//			{
-//				i++;
-//				picInfo = picinfo
-//			}
-//			
-//			if(i == 1)
-//			{
-//				return picinfo.directName;
-//			}
-//			else if(i > 1)
-//			{
-//				return picinfo.directName + "等" + i + "张图片";
-//			}
-//		}
 		private function stopLast(picInfo:PicInfoVo):void
 		{
 			var arr:Vector.<Box> = uiSkin.picList.cells;
@@ -657,11 +636,18 @@ package script.picUpload
 			file.style.zIndex = 999;
 			Browser.document.body.appendChild(file);//添加到舞台
 			file.onchange = function(e):void
-			{			
+			{	
+				if(file == null)
+					return;
+				
 				fileListData = [];
+				var textFile:Object = null;
 				for(var i:int=0;i < file.files.length;i++)
 				{
-					if(file.files[i].type == "image/jpg" || file.files[i].type == "image/jpeg" || file.files[i].type == "image/tif" || file.files[i].type == "image/tiff" || "image/png")
+					var tempName:Array = file.files[i].name.split(".");
+					var endfix:String = tempName[tempName.length - 1];
+					
+					if(file.files[i].type == "image/jpg" || file.files[i].type == "image/jpeg" || file.files[i].type == "image/tif" || file.files[i].type == "image/tiff" || file.files[i].type == "image/png")
 					{
 						if(!UtilTool.isValidString(file.files[i].name))
 						{
@@ -671,16 +657,91 @@ package script.picUpload
 						file.files[i].progress = 0;
 						fileListData.push(file.files[i]);
 					}
+					else if(endfix != null && endfix.toLocaleLowerCase() == "plt")
+					{
+						file.files[i].progress = 0;
+						fileListData.push(file.files[i]);
+					}
+					
+					else if(file.files[i].type == "text/plain")
+					{
+						textFile = file.files[i];
+					}
+
 					
 				}
-				WaitingRespond.instance.showWaitingView(1000);
-				ViewManager.instance.openView(ViewManager.VIEW_MYPICPANEL,false,fileListData);
+				if(textFile != null)
+					readInfoText(textFile);
+				else
+				{
+					WaitingRespond.instance.showWaitingView(1000);
+					ViewManager.instance.openView(ViewManager.VIEW_MYPICPANEL,false,fileListData);
+				}
 			};
 			
 			Browser.window.uploadHandle = this;							
 
 		}
 		
+		private function readInfoText(file:*):void
+		{
+			//const file = e.target.files[0]
+			const reader = new Browser.window.FileReader();
+			
+			reader.onload = function (event) {
+				var text:String = event.target.result;
+				var filename:String = (file.name as String).split(".")[0];
+				var infos:Array = [filename,text];
+				
+				createFolder(infos);
+					
+			}
+			reader.readAsText(file, 'utf8');
+			
+			
+		}
+		private function createFolder(folderInfo:Array):void
+		{
+			if(folderInfo != null && folderInfo.length > 0)
+			{
+				if(folderInfo[0] != "")
+				{
+					var params:Object = {"dirId": DirectoryFileModel.instance.curSelectDir.dpath,"dirName":folderInfo[0]};
+					params.outOrderNo = folderInfo[0];
+					params.consigneeInfo = folderInfo[1] != null?folderInfo[1]:"";
+
+					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.createDirectory,this,onCreateDirSucess,JSON.stringify(params),"post");
+				}
+				else
+				{
+					ViewManager.showAlert("文件夹名字不能为空，请检查配置文件");
+				}
+			}
+		}
+		
+		private function onCreateDirSucess(data:*):void
+		{
+			if(this.destroyed)
+				return;
+			
+			var result:Object = JSON.parse(data as String);
+			if(result.code == "0")
+			{
+				var picinfo:PicInfoVo = new PicInfoVo(result.data,0);
+				onSelectChildFolder(picinfo);
+				
+				if(result.data.expressId != null && result.data.expressId.toString() != "0")
+				{
+					result.data.id = result.data.expressId;
+					Userdata.instance.addNewAddress(result.data);
+				}
+				if(fileListData != null && fileListData.length > 0)
+				{
+					WaitingRespond.instance.showWaitingView(1000);
+					ViewManager.instance.openView(ViewManager.VIEW_MYPICPANEL,false,fileListData);
+				}
+			}
+		}
 		private function dragFileToUpload():void
 		{
 			fileListData = [];
@@ -1151,7 +1212,7 @@ package script.picUpload
 			var fileId:Array = [];
 			for each(var file:PicInfoVo in DirectoryFileModel.instance.haselectPic)
 			{
-				if(file.picClass.toUpperCase() == "TIF" || file.picClass.toUpperCase() == "TIFF")
+				if(file.picClass.toUpperCase() == "TIF" || file.picClass.toUpperCase() == "TIFF" || file.picClass.toUpperCase() == "PNG" || file.picClass.toUpperCase() == "JPG" || file.picClass.toUpperCase() == "JPEG")
 				{
 					if(!file.hasTifAi)
 						fileId.push(file.fid);
@@ -1160,10 +1221,10 @@ package script.picUpload
 			}
 			if(fileId.length <= 0)
 			{
-				ViewManager.showAlert("未选择tif文件或者tif文件已处理");
+				ViewManager.showAlert("未选择文件或者文件已处理,只能处理JPG/JPEG/TIF/PNG格式的图片。");
 				return;
 			}
-			var post:Object = {"fileId":fileId[0]};
+			var post:Object = {"fileIdList":fileId};
 			
 			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.tifAiSetting ,this,onTifAiBack,JSON.stringify(post),"post");
 
@@ -1178,7 +1239,7 @@ package script.picUpload
 			//if(result.status == 0)
 			if(result.code == "0")
 			{
-				ViewManager.showAlert("请求处理成功，请等待AI处理完成");
+				ViewManager.showAlert("请求处理成功，请等待AI处理完成，预计10分钟后处理完成。");
 			}
 		}
 		private function onShowBuyStorage():void

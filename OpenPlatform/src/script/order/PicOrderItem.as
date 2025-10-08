@@ -158,6 +158,8 @@ package script.order
 			//this.price.visible = Userdata.instance.accountType == 1;
 			this.total.visible = !Userdata.instance.isHidePrice();
 			this.unitPrice.text = "0";
+			this.unitPrice.visible = false;
+			
 //			this.mattxt.text = "";
 //			this.changemat.underline = true;
 //			this.changemat.underlineColor = "#222222";
@@ -262,8 +264,12 @@ package script.order
 //				this.price.text = (provo.getTotalPrice(finalWidth/100,finalHeight/100,true,ordervo)/perimeter * discount).toFixed(1);
 			
 			
-			this.total.text = (parseInt(this.inputnum.text) *provo.getTotalPrice(finalWidth/100,finalHeight/100,false,ordervo,true) *  discount).toFixed(1) + "";
+			this.total.text = (parseInt(this.inputnum.text) *provo.getTotalPrice(finalWidth/100,finalHeight/100,false,ordervo,false) *  discount).toFixed(1) + "";
 			this.unitPrice.text = this.ordervo.orderData.unitPrice;
+			if(this.finalHeight*this.finalWidth/10000 < 1)
+			{
+				this.unitPrice.text = "计量单位\n不足1";
+			}
 			
 			//this.mattxt.text = provo.prodName;
 			
@@ -363,7 +369,7 @@ package script.order
 			if(locked)
 			{
 				var heightration:Number = curwidth/ordervo.picinfo.picPhysicWidth*ordervo.picinfo.picPhysicHeight;
-				finalHeight = heightration;
+				finalHeight = parseFloat(heightration.toFixed(2));
 				
 				this.editheight.text = heightration.toFixed(2);
 			}
@@ -525,7 +531,7 @@ package script.order
 //					this.price.text = (curproductvo.getTotalPrice(finalWidth/100,finalHeight/100,true,ordervo)/perimeter * discount).toFixed(1);
 				
 				
-				this.total.text = (parseInt(this.inputnum.text) *curproductvo.getTotalPrice(finalWidth/100,finalHeight/100,false,ordervo,true) * discount).toFixed(1) + "";
+				this.total.text = (parseInt(this.inputnum.text) *curproductvo.getTotalPrice(finalWidth/100,finalHeight/100,false,ordervo,false) * discount).toFixed(1) + "";
 
 			}
 			EventCenter.instance.event(EventCenter.UPDATE_ORDER_ITEM_TECH);
@@ -536,13 +542,18 @@ package script.order
 			if(this.inputnum.text == "")
 				this.inputnum.text = "1";
 			
-			//this.total.text = (parseInt(this.inputnum.text) * this.ordervo.orderPrice * discount).toFixed(1).toString();
-			this.total.text = (parseInt(this.inputnum.text) * this.ordervo.noDiscountOrderPrice * discount).toFixed(1).toString();
+			
+			//this.total.text = (parseInt(this.inputnum.text) * this.ordervo.noDiscountOrderPrice * discount).toFixed(1).toString();
+			this.total.text = (parseInt(this.inputnum.text) * this.ordervo.orderPrice * discount).toFixed(1).toString();
+
+			
 
 			if(this.ordervo.orderData)
 			{
 				this.ordervo.orderData.itemNumber = parseInt(this.inputnum.text);
 				this.ordervo.orderData.item_payPrice = parseFloat((parseInt(this.inputnum.text) * this.ordervo.orderPrice * discount).toFixed(1));
+				this.ordervo.orderData.totalMeasureNum = (curproductvo.getTotalMeasureNum(finalWidth/100,finalHeight/100) * this.ordervo.orderData.itemNumber).toFixed(2);
+
 			}
 
 			EventCenter.instance.event(EventCenter.UPDATE_ORDER_ITEM_TECH);
@@ -628,8 +639,8 @@ package script.order
 //						this.price.text = (curproductvo.getTotalPrice(finalWidth/100,finalHeight/100,true,ordervo)/perimeter * discount).toFixed(1);
 					
 					
-					this.total.text = (parseInt(this.inputnum.text) *curproductvo.getTotalPrice(finalWidth/100,finalHeight/100,false,ordervo,true) * discount).toFixed(1) + "";
-					
+					this.total.text = (parseInt(this.inputnum.text) *curproductvo.getTotalPrice(finalWidth/100,finalHeight/100,false,ordervo,false) * discount).toFixed(1) + "";
+					this.unitPrice.text = this.ordervo.orderData.unitPrice;
 				}
 			}
 		}
@@ -692,6 +703,11 @@ package script.order
 				this.ordervo.orderData.one_mat_cost = curproductvo.getMaterialPrice(finalWidth/100,finalHeight/100,false,ordervo);
 				var cost:Array = curproductvo.getProcessAndGrossPrices(finalWidth/100,finalHeight/100,false,ordervo);
 				this.ordervo.orderData.one_proc_cost = cost[0];
+				
+				this.ordervo.orderData.unitPrice = this.ordervo.orderPrice - curproductvo.getAllAttachPrice(finalWidth/100,finalHeight/100,false,ordervo);
+				
+				this.ordervo.orderData.unitPrice = this.ordervo.orderData.unitPrice/(finalWidth/100*finalHeight/100);
+				this.ordervo.orderData.unitPrice = this.ordervo.orderData.unitPrice.toFixed(2);
 				
 				//this.ordervo.orderData.gross_margin = cost[1] + cost[2];
 				
@@ -775,6 +791,9 @@ package script.order
 			orderitemdata.measureUnit = productVo.getFirstTechMeasureUnit();
 			orderitemdata.totalMeasureNum = (productVo.getTotalMeasureNum(finalWidth/100,finalHeight/100) * orderitemdata.itemNumber).toFixed(2);
 			
+			orderitemdata.discountType = curproductvo.discountPolicy;
+			orderitemdata.fixedDiscount = curproductvo.isFixedCustomerRatio;
+			
 			//orderitemdata.is_urgent = false;
 			
 			var tempstr:String = "";
@@ -820,10 +839,11 @@ package script.order
 		
 		public function getProcessPrice():Number
 		{
-			if(this.curproductvo != null)
+			if(this.curproductvo != null && this.curproductvo.discountPolicy == OrderConstant.DISCOUNT_GROSS_MARGIN)
 				return this.curproductvo.getProcessPrice(finalWidth/100,finalHeight/100,ordervo)*parseInt(this.inputnum.text);
-			else
-				return 0;
+			else if(this.curproductvo != null && this.curproductvo.discountPolicy == OrderConstant.DISCOUNT_TOTAL_PRICE)
+				return this.curproductvo.getNoDiscountAndTaxTotalPrice(finalWidth/100,finalHeight/100,false,ordervo)*parseInt(this.inputnum.text);
+			else return 0;
 		}
 		public function checkCanOrder():Boolean
 		{

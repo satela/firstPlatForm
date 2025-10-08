@@ -56,6 +56,7 @@ package script.usercenter
 			//	uiSkin.addlist.array = Userdata.instance.addressList;
 			
 			uiSkin.numAddress.text = "已经保存" + Userdata.instance.addressList.length + "条地址";
+			uiSkin.addressPageTxt.text = "1/1";
 			
 			uiSkin.addlist.on(Event.MOUSE_OVER,this,pauseParentScroll);
 			uiSkin.addlist.on(Event.MOUSE_OUT,this,resumeParentScroll);

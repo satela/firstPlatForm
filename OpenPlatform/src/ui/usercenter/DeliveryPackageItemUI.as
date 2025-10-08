@@ -5,8 +5,9 @@ package ui.usercenter {
 
 	public class DeliveryPackageItemUI extends View {
 		public var btn:Button;
+		public var copyNo:Button;
 
-		public static var uiView:Object =/*[STATIC SAFE]*/{"type":"View","props":{"width":0,"height":0},"compId":2,"child":[{"type":"Button","props":{"y":0,"x":0,"width":359,"var":"btn","skin":"uiCommonUpdate/greenBtn.png","labelSize":24,"labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","labelBold":true,"label":"包裹1（点击查询物流详情）","height":88,"sizeGrid":"2,22,3,22"},"compId":4}],"loadList":["uiCommonUpdate/greenBtn.png"],"loadList3D":[]};
+		public static var uiView:Object =/*[STATIC SAFE]*/{"type":"View","props":{"width":0,"height":0},"compId":2,"child":[{"type":"Button","props":{"y":0,"x":0,"width":359,"var":"btn","skin":"uiCommonUpdate/greenBtn.png","labelSize":24,"labelColors":"#FFFFFF,#FFFFFF,#FFFFFF,","labelBold":true,"label":"包裹1（点击查询物流详情）","height":88,"sizeGrid":"2,22,3,22"},"compId":4},{"type":"Button","props":{"y":28.5,"x":364,"width":72,"var":"copyNo","stateNum":3,"skin":"uiCommonUpdate/green2.png","labelSize":14,"labelFont":"SimHei","labelColors":"#003dc6,#FFFFFF,#FFFFFF,","label":"复制单号","height":32},"compId":5}],"loadList":["uiCommonUpdate/greenBtn.png","uiCommonUpdate/green2.png"],"loadList3D":[]};
 		override protected function createChildren():void {
 			super.createChildren();
 			createView(uiView);

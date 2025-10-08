@@ -2,11 +2,11 @@
     "x":0,
     "type":"View",
     "selectedBox":2,
-    "selecteID":4,
+    "selecteID":5,
     "searchKey":"View",
     "props":{"width":0,"sceneColor":"#ffffff","height":0},
     "nodeParent":-1,
-    "maxID":5,
+    "maxID":6,
     "label":"View",
     "isOpen":true,
     "isDirectory":true,
@@ -25,6 +25,20 @@
             "isAniNode":true,
             "hasChild":false,
             "compId":4,
+            "child":[
+                ]
+        },
+        {
+            "x":15,
+            "type":"Button",
+            "searchKey":"Button,copyNo",
+            "props":{"y":28.5,"x":364,"width":72,"var":"copyNo","stateNum":"3","skin":"uiCommonUpdate/green2.png","labelSize":14,"labelFont":"SimHei","labelColors":"#003dc6,#FFFFFF,#FFFFFF,","label":"复制单号","height":32},
+            "nodeParent":2,
+            "label":"copyNo",
+            "isDirectory":false,
+            "isAniNode":true,
+            "hasChild":false,
+            "compId":5,
             "child":[
                 ]
         }],

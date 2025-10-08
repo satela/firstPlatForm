@@ -19,6 +19,9 @@ package {
 	import laya.utils.Timer;
 	import laya.utils.WeakObject;
 	
+	import model.HttpRequestUtil;
+	import model.Userdata;
+	
 	/**
 	 * <code>Laya</code> 是全局对象的引用入口集。
 	 * Laya类引用了一些常用的全局对象，比如Laya.stage：舞台，Laya.timer：时间管理器，Laya.loader：加载管理器，使用时注意大小写。
@@ -138,8 +141,18 @@ package {
 			var erralert:int = 0;
 			if (value) {
 				Browser.window.onerror = function(msg:String, url:String, line:String, column:String, detail:*):void {
-					if (erralert++ < 5 && detail)
-						alert("出错啦，请把此信息截图给研发商\n" + msg + "\n" + detail.stack);
+					
+					var json = Laya.loader.getRes("config.json?" + Userdata.instance.configVersion);
+					if(json != null)
+						var shortName:String = json["shortName"];
+					
+					var post:Object = {"platformName":shortName,"platformUrl":Browser.window.location.href,"account":Userdata.instance.userAccount,"errorMsg":msg+"\n" + detail.stack};
+					
+					HttpRequestUtil.instance.Request(HttpRequestUtil.managerServerUrl + "t_error/addError" ,this,null,post,"post");
+					
+					//Browser.window.location.reload();
+					//if (erralert++ < 5 && detail)
+					//	alert("出错啦，请把此信息截图给研发商\n" + msg + "\n" + detail.stack);
 				}
 			} else {
 				Browser.window.onerror = null;

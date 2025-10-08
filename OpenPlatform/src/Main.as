@@ -45,7 +45,7 @@
 			}
 			//Laya["Physics"] && Laya["Physics"].enable();
 			//Laya["DebugPanel"] && Laya["DebugPanel"].enable();
-			Laya.stage.scaleMode = "fixedwidth";Stage.SCALE_NOSCALE; // "noscale";//GameConfig.scaleMode;
+			Laya.stage.scaleMode = "fixedwidth";//Stage.SCALE_NOSCALE; // "noscale";//GameConfig.scaleMode;
 			Laya.stage.screenMode = GameConfig.screenMode;
 			Laya.stage.alignV = "top";//GameConfig.alignV;
 			Laya.stage.alignH = "left";//

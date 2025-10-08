@@ -86,6 +86,7 @@ package {
 	import script.usercenter.InvoiceManager;
 	import script.usercenter.AddressEditControl;
 	import script.usercenter.OrderDetailControl;
+	import script.prefabScript.CopyLableController;
 	import script.usercenter.PublicChargeRecordController;
 	import script.usercenter.OrderPriceSettingController;
 	import script.usercenter.OrderPriceShareController;
@@ -101,7 +102,7 @@ package {
 		public static var screenMode:String = "none";
 		public static var alignV:String = "top";
 		public static var alignH:String = "left";
-		public static var startScene:* = "usercenter/NewAddressPanel.scene";
+		public static var startScene:* = "usercenter/OrderListItem.scene";
 		public static var sceneRoot:String = "";
 		public static var debug:Boolean = false;
 		public static var stat:Boolean = false;
@@ -194,6 +195,7 @@ package {
 			reg("script.usercenter.InvoiceManager",InvoiceManager);
 			reg("script.usercenter.AddressEditControl",AddressEditControl);
 			reg("script.usercenter.OrderDetailControl",OrderDetailControl);
+			reg("script.prefabScript.CopyLableController",CopyLableController);
 			reg("script.usercenter.PublicChargeRecordController",PublicChargeRecordController);
 			reg("script.usercenter.OrderPriceSettingController",OrderPriceSettingController);
 			reg("script.usercenter.OrderPriceShareController",OrderPriceShareController);

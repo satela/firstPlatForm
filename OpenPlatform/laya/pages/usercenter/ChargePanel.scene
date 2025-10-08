@@ -1,8 +1,8 @@
 {
     "x":0,
     "type":"View",
-    "selectedBox":53,
-    "selecteID":122,
+    "selectedBox":112,
+    "selecteID":52,
     "searchKey":"View",
     "props":{"width":1624,"top":0,"sceneColor":"#ffffff","right":0,"left":0,"height":1080,"bottom":0},
     "nodeParent":-1,
@@ -222,17 +222,16 @@
                     "x":30,
                     "type":"Image",
                     "searchKey":"Image",
-                    "props":{"y":360,"visible":true,"skin":"chargeact/底框.png","sizeGrid":"14,14,4,217","right":11,"left":630,"height":400},
+                    "props":{"y":360,"visible":false,"skin":"chargeact/底框.png","sizeGrid":"14,14,4,217","right":11,"left":630,"height":400},
                     "nodeParent":112,
                     "label":"Image",
-                    "isOpen":true,
+                    "isOpen":false,
                     "isDirectory":true,
                     "isAniNode":true,
                     "hasChild":true,
                     "compId":52,
                     "child":[
                         {
-                            "x":45,
                             "type":"Box",
                             "searchKey":"Box",
                             "props":{"y":-15,"x":10},
@@ -245,7 +244,6 @@
                             "compId":53,
                             "child":[
                                 {
-                                    "x":60,
                                     "type":"Label",
                                     "searchKey":"Label",
                                     "props":{"y":0,"x":14,"width":178,"text":"对公转账","height":28,"fontSize":28,"font":"SimHei","color":"#03dc6","bold":true,"align":"center"},
@@ -259,7 +257,6 @@
                                         ]
                                 },
                                 {
-                                    "x":60,
                                     "type":"Box",
                                     "searchKey":"Box",
                                     "props":{"y":360,"x":299},
@@ -272,7 +269,6 @@
                                     "compId":69,
                                     "child":[
                                         {
-                                            "x":75,
                                             "type":"Button",
                                             "searchKey":"Button,finishcharge",
                                             "props":{"y":0,"x":0,"width":160,"var":"finishcharge","stateNum":"2","skin":"commers/btnact1.png","sizeGrid":"3,3,3,3","labelSize":20,"labelFont":"SimHei","labelColors":"#FFF4EF,#FFF4EF,#FFF4EF","label":"转账完成","height":48},
@@ -286,7 +282,6 @@
                                                 ]
                                         },
                                         {
-                                            "x":75,
                                             "type":"Button",
                                             "searchKey":"Button,chargerecord",
                                             "props":{"y":9,"x":329,"width":100,"var":"chargerecord","stateNum":"3","skin":"uiCommonUpdate/green2.png","sizeGrid":"3,3,3,3","labelSize":18,"labelFont":"SimHei","labelColors":"#222233,#FFF4EF,#FFF4EF","label":"转账记录","height":30},
@@ -301,7 +296,6 @@
                                         }]
                                 },
                                 {
-                                    "x":60,
                                     "type":"Box",
                                     "searchKey":"Box",
                                     "props":{"y":69,"x":-2},
@@ -314,7 +308,6 @@
                                     "compId":81,
                                     "child":[
                                         {
-                                            "x":75,
                                             "type":"Label",
                                             "searchKey":"Label",
                                             "props":{"y":6,"wordWrap":true,"width":112,"text":"公司名称：","overflow":"hidden","leading":5,"height":30,"fontSize":20,"font":"SimHei","color":"#1e1d1c","bold":false},
@@ -328,7 +321,6 @@
                                                 ]
                                         },
                                         {
-                                            "x":75,
                                             "type":"Button",
                                             "searchKey":"Button,copyname",
                                             "props":{"y":-1,"x":391,"width":90,"var":"copyname","stateNum":"3","skin":"uiCommonUpdate/greenBtn.png","sizeGrid":"3,3,3,3","labelSize":20,"labelFont":"SimHei","labelColors":"#FFF4EF,#FFF4EF,#FFF4EF","label":"复制","height":37},
@@ -342,7 +334,6 @@
                                                 ]
                                         },
                                         {
-                                            "x":75,
                                             "type":"Label",
                                             "searchKey":"Label,companyname",
                                             "props":{"y":6,"x":136,"wordWrap":true,"width":254,"var":"companyname","text":"上海锦物数字科技有限公司","overflow":"hidden","leading":5,"height":30,"fontSize":20,"font":"SimHei","color":"#1e1d1c","bold":false},
@@ -357,7 +348,6 @@
                                         }]
                                 },
                                 {
-                                    "x":60,
                                     "type":"Box",
                                     "searchKey":"Box",
                                     "props":{"y":128,"x":-2},
@@ -370,7 +360,6 @@
                                     "compId":82,
                                     "child":[
                                         {
-                                            "x":75,
                                             "type":"Label",
                                             "searchKey":"Label",
                                             "props":{"y":6,"wordWrap":true,"width":112,"text":"开 户 行：","overflow":"hidden","leading":5,"height":30,"fontSize":20,"font":"SimHei","color":"#1e1d1c","bold":false},
@@ -384,7 +373,6 @@
                                                 ]
                                         },
                                         {
-                                            "x":75,
                                             "type":"Label",
                                             "searchKey":"Label,bank",
                                             "props":{"y":6,"x":136,"wordWrap":true,"width":254,"var":"bank","text":"工商银行金山工业区支行","overflow":"hidden","leading":5,"height":30,"fontSize":20,"font":"SimHei","color":"#1e1d1c","bold":false},
@@ -398,7 +386,6 @@
                                                 ]
                                         },
                                         {
-                                            "x":75,
                                             "type":"Button",
                                             "searchKey":"Button,copybank",
                                             "props":{"x":391,"width":91,"var":"copybank","stateNum":"3","skin":"uiCommonUpdate/greenBtn.png","sizeGrid":"3,3,3,3","labelSize":20,"labelFont":"SimHei","labelColors":"#FFF4EF,#FFF4EF,#FFFFFF","label":"复制","height":37},
@@ -413,7 +400,6 @@
                                         }]
                                 },
                                 {
-                                    "x":60,
                                     "type":"Box",
                                     "searchKey":"Box",
                                     "props":{"y":187,"x":-2},
@@ -426,7 +412,6 @@
                                     "compId":86,
                                     "child":[
                                         {
-                                            "x":75,
                                             "type":"Label",
                                             "searchKey":"Label",
                                             "props":{"y":6,"wordWrap":true,"width":112,"text":"账    号：","overflow":"hidden","leading":5,"height":30,"fontSize":20,"font":"SimHei","color":"#1e1d1c","bold":false},
@@ -440,7 +425,6 @@
                                                 ]
                                         },
                                         {
-                                            "x":75,
                                             "type":"Label",
                                             "searchKey":"Label,account",
                                             "props":{"y":6,"x":136,"wordWrap":true,"width":254,"var":"account","text":"1001738309100144186","overflow":"hidden","leading":5,"height":30,"fontSize":20,"font":"SimHei","color":"#1e1d1c","bold":false},
@@ -454,7 +438,6 @@
                                                 ]
                                         },
                                         {
-                                            "x":75,
                                             "type":"Button",
                                             "searchKey":"Button,copyaccount",
                                             "props":{"x":391,"width":90,"var":"copyaccount","stateNum":"3","skin":"uiCommonUpdate/greenBtn.png","sizeGrid":"3,3,3,3","labelSize":20,"labelFont":"SimHei","labelColors":"#FFF4EF,#FFF4EF,#FFFFEF","label":"复制","height":37},
@@ -469,7 +452,6 @@
                                         }]
                                 },
                                 {
-                                    "x":60,
                                     "type":"Label",
                                     "searchKey":"Label",
                                     "props":{"y":297,"x":0,"wordWrap":true,"width":747,"text":"提示：请完成对公支付后，点击【转账完成】按钮，输入转账金额。我们的客服人员会在30分钟内确认，并将相应金额充值到您的账户。如有疑问，请联系业务人员。","leading":5,"height":62,"fontSize":16,"font":"SimHei","color":"#b72a17","bold":false,"align":"left"},
@@ -483,7 +465,6 @@
                                         ]
                                 },
                                 {
-                                    "x":60,
                                     "type":"Label",
                                     "searchKey":"Label,otherInfo",
                                     "props":{"y":235,"x":0,"wordWrap":true,"width":747,"var":"otherInfo","leading":5,"height":62,"fontSize":16,"font":"SimHei","color":"#423331","bold":false,"align":"left"},

@@ -82,58 +82,17 @@ package script.order
 			//品赋阳光没有腹板
 			//if(hasFubai)
 			//	maxcutwidth = 120;
+			uiSkin.cutTypeRadio.selectedIndex = 0;
+			
+			uiSkin.cutTypeRadio.on(Event.CHANGE,this,onChangeCutType);
 			
 			uiSkin.maxtips.text = "（单份最大裁切宽度：" + maxcutwidth + "cm）";
 
 			if(PaintOrderModel.instance.curSelectOrderItem != null)
 			{
-//				var cutdata:Object = {};
-//				cutdata.finalWidth = PaintOrderModel.instance.curSelectOrderItem.finalWidth;
-//				cutdata.finalHeight = PaintOrderModel.instance.curSelectOrderItem.finalHeight;
-//				cutdata.fid = PaintOrderModel.instance.curSelectOrderItem.ordervo.picinfo.fid;
-//				cutdata.maxwidth = maxcutwidth;
-//				cutdata.maxlength = maxcutlength;
-//
-//				cutdata.border = UtilTool.getBorderDistance(PaintOrderModel.instance.curSelectMat.getAllSelectedTech() as Vector.<MaterialItemVo>);
-//				
-//				cutdata.orderitemvo = PaintOrderModel.instance.curSelectOrderItem.ordervo;
-//				if((PaintOrderModel.instance.curSelectOrderItem.finalWidth + cutdata.border) > curmat.materialLength && (PaintOrderModel.instance.curSelectOrderItem.finalHeight + cutdata.border) > curmat.materialLength)
-//					cutdata.orderitemvo.cuttype = 2;
-//				else
-//					cutdata.orderitemvo.cuttype = 0;
-//				
-//				//品赋阳光没有腹板
-//				//if(maxcutwidth < OrderConstant.MAX_CUT_THRESHOLD)		
-//				//{
-//					//cutdata.orderitemvo.cutnum = Math.ceil((PaintOrderModel.instance.curSelectOrderItem.finalWidth + cutdata.border)/OrderConstant.CUT_PRIOR_WIDTH);
-//				
-//			
-//				if(cutdata.orderitemvo.cuttype == 0 || cutdata.orderitemvo.cuttype == 2)
-//				{
-//					cutdata.orderitemvo.vCutnum = Math.ceil((PaintOrderModel.instance.curSelectOrderItem.finalWidth + cutdata.border)/maxcutwidth);
-//					if(cutdata.orderitemvo.vCutnum < 2)
-//						cutdata.orderitemvo.vCutnum = 2;
-//					
-//					var cutlen:Number = (PaintOrderModel.instance.curSelectOrderItem.finalWidth + cutdata.border)/cutdata.orderitemvo.vCutnum;
-//					cutlen = parseFloat(cutlen.toFixed(2));
-//					cutdata.orderitemvo.vEachCutLength = [];
-//					for(var j:int=0;j < cutdata.orderitemvo.vCutnum;j++)
-//						cutdata.orderitemvo.vEachCutLength.push(cutlen);
-//				}
-//				if(cutdata.orderitemvo.cuttype == 2)
-//				{
-//					cutdata.orderitemvo.hCutnum = Math.ceil((PaintOrderModel.instance.curSelectOrderItem.finalHeight + cutdata.border)/maxcutwidth);
-//					if(cutdata.orderitemvo.hCutnum < 2)
-//						cutdata.orderitemvo.hCutnum = 2;
-//					
-//					var cutlen:Number = (PaintOrderModel.instance.curSelectOrderItem.finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;
-//					cutlen = parseFloat(cutlen.toFixed(2));
-//					cutdata.orderitemvo.hEachCutLength = [];
-//					for(var j:int=0;j < cutdata.orderitemvo.hCutnum;j++)
-//						cutdata.orderitemvo.hEachCutLength.push(cutlen);
-//				}
+
 				var cutdata:CutImageData = getCutData(PaintOrderModel.instance.curSelectOrderItem,curmat);
-				
+				if(cutdata != null)
 				arr.push(cutdata);
 			}
 			else
@@ -144,54 +103,11 @@ package script.order
 				
 				for(var i:int=0;i < batchlist.length;i++)
 				{
-					//if(batchlist[i].finalWidth + border > curmat.materialWidth && batchlist[i].finalHeight + border > curmat.materialWidth)
-					//{
-//						var cutdata:Object = {};
-//						cutdata.finalWidth = batchlist[i].finalWidth;
-//						cutdata.finalHeight = batchlist[i].finalHeight;
-//						cutdata.fid = batchlist[i].ordervo.picinfo.fid;
-//						cutdata.maxwidth = maxcutwidth;
-//						
-//						cutdata.border = UtilTool.getBorderDistance(PaintOrderModel.instance.curSelectMat.getAllSelectedTech() as Vector.<MaterialItemVo>);
-//
-//						cutdata.orderitemvo = batchlist[i].ordervo;
-//						
-//						if((batchlist[i].finalWidth + cutdata.border) > curmat.materialLength && (batchlist[i].finalHeight + cutdata.border) > curmat.materialLength)
-//							cutdata.orderitemvo.cuttype = 2;
-//						else
-//							cutdata.orderitemvo.cuttype = 0;
-//						
-//						if(cutdata.orderitemvo.cuttype == 0 || cutdata.orderitemvo.cuttype == 2)
-//						{
-//						
-//							cutdata.orderitemvo.vCutnum = Math.ceil((batchlist[i].finalWidth + cutdata.border)/maxcutwidth);
-//							if(cutdata.orderitemvo.vCutnum < 2)
-//								cutdata.orderitemvo.vCutnum = 2;
-//														
-//							
-//							var cutlen:Number = (batchlist[i].finalWidth + cutdata.border)/cutdata.orderitemvo.vCutnum;
-//							cutlen = parseFloat(cutlen.toFixed(2));
-//							cutdata.orderitemvo.vEachCutLength = [];
-//							for(var j:int=0;j < cutdata.orderitemvo.vCutnum;j++)
-//								cutdata.orderitemvo.vEachCutLength.push(cutlen);
-//						}
-//						if(cutdata.orderitemvo.cuttype == 2)
-//						{
-//							cutdata.orderitemvo.hCutnum = Math.ceil((batchlist[i].finalHeight + cutdata.border)/maxcutwidth);
-//							if(cutdata.orderitemvo.hCutnum < 2)
-//								cutdata.orderitemvo.hCutnum = 2;
-//							
-//							var cutlen:Number = (batchlist[i].finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;
-//							cutlen = parseFloat(cutlen.toFixed(2));
-//							cutdata.orderitemvo.hEachCutLength = [];
-//							for(var j:int=0;j < cutdata.orderitemvo.hCutnum;j++)
-//								cutdata.orderitemvo.hEachCutLength.push(cutlen);
-//						}
+					
 						cutdata = getCutData(batchlist[i],curmat);
 						if(cutdata != null)
 							arr.push(cutdata);
 
-					//}
 				}
 			}
 			
@@ -206,6 +122,22 @@ package script.order
 
 		}
 		
+		private function onChangeCutType():void
+		{
+			var cuttype:int = uiSkin.cutTypeRadio.selectedIndex;
+			var arr:Array = uiSkin.productlist.array;
+			for(var i:int=0;i < arr.length;i++)
+			{
+				arr[i].avgCutOrMatCut = cuttype;
+				
+				setCutLength(arr[i],cuttype);
+				if(arr[i].orderitemvo.cuttype != 2)
+					arr[i].orderitemvo.cuttype = 0;
+				
+			}
+			uiSkin.productlist.array = arr;
+			
+		}
 		private function getCutData(picorderItem:PicOrderItem,productVo:ProductVo):CutImageData
 		{
 			var cutdata:CutImageData = new CutImageData();
@@ -278,6 +210,7 @@ package script.order
 			}
 			else return null;
 			
+			setCutLength(cutdata,0);
 			//品赋阳光没有腹板
 			//if(maxcutwidth < OrderConstant.MAX_CUT_THRESHOLD)		
 			//{
@@ -286,90 +219,109 @@ package script.order
 			
 			//if(cutdata.orderitemvo.cuttype == 0 || cutdata.orderitemvo.cuttype == 2)
 			//{
+			
+			return cutdata;
+		}
+		
+		private function setCutLength(cutdata:CutImageData,cuttype:int):void
+		{
 			if(cutdata.orderitemvo.cutDirect == OrderConstant.CUT_WIDTH_ONLY || cutdata.orderitemvo.cutDirect == OrderConstant.CUT_TWO_SIDE)
 			{
-				cutdata.orderitemvo.vCutnum = Math.ceil((picorderItem.finalWidth + cutdata.border)/cutdata.maxwidth);
+				var eachcutlen:Number = cutdata.maxwidth;
+				if(cuttype == 1)
+					eachcutlen = OrderConstant.matCutLength[0];
+				
+				cutdata.orderitemvo.vCutnum = Math.ceil((cutdata.finalWidth + cutdata.border)/eachcutlen);
 				if(cutdata.orderitemvo.vCutnum < 2)
 					cutdata.orderitemvo.vCutnum = 2;
+				
+				
 				cutdata.orderitemvo.vEachCutLength = [];
-
-				if(cutdata.orderitemvo.cuttype == 2)
+				
+				if(cutdata.orderitemvo.cuttype == 2 || cuttype == 1)
 				{
-					var cutlen:Number = cutdata.maxwidth;//(picorderItem.finalWidth + cutdata.border)/cutdata.orderitemvo.vCutnum;
+					//var cutlen:Number = cutdata.maxwidth;//(picorderItem.finalWidth + cutdata.border)/cutdata.orderitemvo.vCutnum;
 					//cutlen = parseFloat(cutlen.toFixed(2));
 					for(var j:int=0;j < cutdata.orderitemvo.vCutnum;j++)
 					{
 						if(j < cutdata.orderitemvo.vCutnum - 1)
-							cutdata.orderitemvo.vEachCutLength.push(cutlen);
+							cutdata.orderitemvo.vEachCutLength.push(eachcutlen);
 						else
-							cutdata.orderitemvo.vEachCutLength.push(picorderItem.finalWidth + cutdata.border - cutlen * (cutdata.orderitemvo.vCutnum - 1));
-							
+							cutdata.orderitemvo.vEachCutLength.push(cutdata.finalWidth + cutdata.border - eachcutlen * (cutdata.orderitemvo.vCutnum - 1));
+						
 						
 					}
 				}
 				else
 				{
-					cutlen = (picorderItem.finalWidth + cutdata.border)/cutdata.orderitemvo.vCutnum;
-					cutlen = parseFloat(cutlen.toFixed(2));
+					eachcutlen = (cutdata.finalWidth + cutdata.border)/cutdata.orderitemvo.vCutnum;
+					eachcutlen = parseFloat(eachcutlen.toFixed(2));
 					for(var j:int=0;j < cutdata.orderitemvo.vCutnum;j++)
 					{						
-						cutdata.orderitemvo.vEachCutLength.push(cutlen);						
+						cutdata.orderitemvo.vEachCutLength.push(eachcutlen);						
 					}
 				}
 			}
 			else if(cutdata.orderitemvo.cutDirect == OrderConstant.CUT_HEIGHT_ONLY || cutdata.orderitemvo.cutDirect == OrderConstant.CUT_TWO_SIDE)
 			{
-				cutdata.orderitemvo.hCutnum = Math.ceil((picorderItem.finalHeight + cutdata.border)/cutdata.maxwidth);
+				 eachcutlen = cutdata.maxwidth;
+				if(cuttype == 1)
+					eachcutlen = OrderConstant.matCutLength[0];
+				
+				cutdata.orderitemvo.hCutnum = Math.ceil((cutdata.finalHeight + cutdata.border)/eachcutlen);
 				if(cutdata.orderitemvo.hCutnum < 2)
 					cutdata.orderitemvo.hCutnum = 2;
 				cutdata.orderitemvo.hEachCutLength = [];
-
-				if(cutdata.orderitemvo.cuttype == 2)
+				
+				if(cutdata.orderitemvo.cuttype == 2 || cuttype == 1)
 				{
-					var cutlen:Number = cutdata.maxwidth;//(picorderItem.finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;
+					//var cutlen:Number = cutdata.maxwidth;//(picorderItem.finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;
 					//cutlen = parseFloat(cutlen.toFixed(2));
 					for(var j:int=0;j < cutdata.orderitemvo.hCutnum;j++)
 					{
 						if(j < cutdata.orderitemvo.hCutnum - 1)
-							cutdata.orderitemvo.hEachCutLength.push(cutlen);
+							cutdata.orderitemvo.hEachCutLength.push(eachcutlen);
 						else
-							cutdata.orderitemvo.hEachCutLength.push(picorderItem.finalHeight + cutdata.border - cutlen * (cutdata.orderitemvo.hCutnum - 1));
+							cutdata.orderitemvo.hEachCutLength.push(cutdata.finalHeight + cutdata.border - eachcutlen * (cutdata.orderitemvo.hCutnum - 1));
 						
 					}
 				}
 				else
 				{
-					var cutlen:Number = (picorderItem.finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;
-					cutlen = parseFloat(cutlen.toFixed(2));
+					eachcutlen = (cutdata.finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;
+					eachcutlen = parseFloat(eachcutlen.toFixed(2));
 					for(var j:int=0;j < cutdata.orderitemvo.hCutnum;j++)
 					{
 						if(j < cutdata.orderitemvo.hCutnum - 1)
-							cutdata.orderitemvo.hEachCutLength.push(cutlen);
+							cutdata.orderitemvo.hEachCutLength.push(eachcutlen);
 						
 					}
 				}
 			}
-				
+			
 			//}
 			if(cutdata.orderitemvo.cuttype == 2)
 			{
-				cutdata.orderitemvo.hCutnum = Math.ceil((picorderItem.finalHeight + cutdata.border)/cutdata.maxlength);
+				eachcutlen = cutdata.maxlength;
+				if(cuttype == 1)
+					eachcutlen = OrderConstant.matCutLength[0];
+				
+				cutdata.orderitemvo.hCutnum = Math.ceil((cutdata.finalHeight + cutdata.border)/eachcutlen);
 				if(cutdata.orderitemvo.hCutnum < 2)
 					cutdata.orderitemvo.hCutnum = 2;
 				
-				var cutlen:Number = cutdata.maxlength;//(picorderItem.finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;
+				//var cutlen:Number = cutdata.maxlength;//(picorderItem.finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;
 				//cutlen = parseFloat(cutlen.toFixed(2));
 				cutdata.orderitemvo.hEachCutLength = [];
 				for(var j:int=0;j < cutdata.orderitemvo.hCutnum;j++)
 				{
 					if(j < cutdata.orderitemvo.hCutnum - 1)
-						cutdata.orderitemvo.hEachCutLength.push(cutlen);
+						cutdata.orderitemvo.hEachCutLength.push(eachcutlen);
 					else
-						cutdata.orderitemvo.hEachCutLength.push(picorderItem.finalHeight + cutdata.border - cutlen * (cutdata.orderitemvo.hCutnum - 1));
+						cutdata.orderitemvo.hEachCutLength.push(cutdata.finalHeight + cutdata.border - eachcutlen * (cutdata.orderitemvo.hCutnum - 1));
 					
 				}
 			}
-			return cutdata;
 		}
 		private function onResizeBrower():void
 		{
@@ -449,13 +401,24 @@ package script.order
 			var curmat:ProductVo = PaintOrderModel.instance.curSelectMat;
 			for(var j:int=0;j < horiCut.length;j++)
 			{
+				if(horiCut[j] < 0)
+				{
+					ViewManager.showAlert("请检查切割后每块板子的大小,不能是负数");
+					return false;
+				}
 				for(var i:int=0;i < vertCut.length;i++)
 				{
+					if(vertCut[i] < 0)
+					{
+						ViewManager.showAlert("请检查切割后每块板子的大小,不能是负数");
+						return false;
+					}
 					if(Math.min(horiCut[j],vertCut[i]) > (curmat.materialWidth-2) || Math.max(horiCut[j],vertCut[i]) > (curmat.materialLength-2))
 					{
 						ViewManager.showAlert("请检查切割后每块板子的大小，短边不能大于" + (curmat.materialWidth - 2) + "cm，" + "长边不能大于" + (curmat.materialLength - 2) + "cm");
 						return false;
 					}
+					
 				}
 			}
 			

@@ -283,6 +283,9 @@ package script.order
 						
 						for(var j:int=0;j < alldates[i].deliveryDateList.length;j++)
 						{
+							if(orderdata.fixedDiscount)
+								alldates[i].deliveryDateList[j].discount = 1;
+							
 							if(alldates[i].deliveryDateList[j].urgent == false)
 							{
 								if(alldates[i].deliveryDateList[j].discount == 0)

@@ -204,6 +204,10 @@ package script.order
 					
 					for(var j:int=0;j < alldates[i].deliveryDateList.length;j++)
 					{
+						if(orderdata.fixedDiscount)
+							alldates[i].deliveryDateList[j].discount = 1;
+						
+						
 						if(alldates[i].deliveryDateList[j].urgent == false)
 						{
 							if(alldates[i].deliveryDateList[j].discount == 0)
@@ -427,7 +431,11 @@ package script.order
 			
 			if(orderdata.isUrgent == 1 || orderdata.deliveryDate  != null)
 			{
-				this.pricetext.text = (disoucntprocessPrice*orderdata.discount + materialPrice).toFixed(1);
+				if(orderdata.discountType == OrderConstant.DISCOUNT_TOTAL_PRICE)
+					this.pricetext.text = ((disoucntprocessPrice + materialPrice)*orderdata.discount as Number).toFixed(1);
+					
+				else
+					this.pricetext.text = (disoucntprocessPrice*orderdata.discount + materialPrice).toFixed(1);
 
 			}
 			
@@ -471,9 +479,7 @@ package script.order
 					
 					var datestr:String = UtilTool.getNextDayStr((deliverydatas[j].availableDate as String) + " 00:00:00");
 					if(datestr ==  nextfivedays[i])
-					{
-						
-						
+					{												
 						(this["deltime" + i] as Button).disabled = false;
 						var discountprice:Number = getPayDicountStr(deliverydatas[j].discount);
 						if(discountprice > 0)

@@ -74,7 +74,7 @@ package script.order
 					ViewManager.showAlert("请先添加收货地址");
 					return;
 				}
-				if(PaintOrderModel.instance.outPutAddr.length <= 0)
+				if(PaintOrderModel.instance.outPutAddr != null && PaintOrderModel.instance.outPutAddr.length <= 0)
 				{
 					ViewManager.showAlert("您当前的收货地址没有可服务的输出中心，请选择其他收货地址");
 					return;
@@ -190,9 +190,23 @@ package script.order
 
 			if(customer == null || customer.id == "0")
 			{
-				if(Userdata.instance.getDefaultAddress() != null)
+				var add:AddressVo;
+				if(DirectoryFileModel.instance.curSelectDir != null && DirectoryFileModel.instance.curSelectDir.expressId != null)
 				{
-					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getOuputAddr + "addr_id=" + Userdata.instance.getDefaultAddress().zoneid + "&manufacturer_type=喷印输出中心" + "&client_code=" + Userdata.instance.clientCode,this,onGetOutPutAddress,null,null);
+					 add = Userdata.instance.getAddrById(DirectoryFileModel.instance.curSelectDir.expressId);
+					if(add != null)
+					{
+						HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getOuputAddr + "addr_id=" + add.zoneid + "&manufacturer_type=喷印输出中心" + "&client_code=" + Userdata.instance.clientCode + "&hubOrgCode=" + Userdata.instance.hubOrgCode,this,onGetOutPutAddress,null,null);
+						uiSkin.myaddresstxt.text = add.addressDetail;
+						uiSkin.myaddresstxt.width = uiSkin.myaddresstxt.textWidth;
+						uiSkin.addbox.refresh();
+						
+						PaintOrderModel.instance.selectAddress = add;
+					}
+				}
+				if(add == null && Userdata.instance.getDefaultAddress() != null)
+				{
+					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getOuputAddr + "addr_id=" + Userdata.instance.getDefaultAddress().zoneid + "&manufacturer_type=喷印输出中心" + "&client_code=" + Userdata.instance.clientCode + "&hubOrgCode=" + Userdata.instance.hubOrgCode,this,onGetOutPutAddress,null,null);
 					uiSkin.myaddresstxt.text = Userdata.instance.getDefaultAddress().addressDetail;
 					uiSkin.myaddresstxt.width = uiSkin.myaddresstxt.textWidth;
 					uiSkin.addbox.refresh();
@@ -236,7 +250,7 @@ package script.order
 					uiSkin.myaddresstxt.text = addressList[0].addressDetail;
 					uiSkin.myaddresstxt.width = uiSkin.myaddresstxt.textWidth;
 					uiSkin.addbox.refresh();
-					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getOuputAddr + "addr_id=" + PaintOrderModel.instance.selectAddress.zoneid + "&manufacturer_type=喷印输出中心" + "&client_code=" + Userdata.instance.clientCode,this,onGetOutPutAddress,null,null);
+					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getOuputAddr + "addr_id=" + PaintOrderModel.instance.selectAddress.zoneid + "&manufacturer_type=喷印输出中心" + "&client_code=" + Userdata.instance.clientCode + "&hubOrgCode=" + Userdata.instance.hubOrgCode,this,onGetOutPutAddress,null,null);
 
 				}
 			}
@@ -332,7 +346,7 @@ package script.order
 					customer = customvo;
 				PaintOrderModel.instance.curOrderCustomer = customer;
 
-				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getOuputAddr + "addr_id=" + PaintOrderModel.instance.selectAddress.zoneid + "&manufacturer_type=喷印输出中心" + "&client_code=" + Userdata.instance.clientCode,this,onGetOutPutAddress,null,null);
+				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getOuputAddr + "addr_id=" + PaintOrderModel.instance.selectAddress.zoneid + "&manufacturer_type=喷印输出中心" + "&client_code=" + Userdata.instance.clientCode + "&hubOrgCode=" + Userdata.instance.hubOrgCode,this,onGetOutPutAddress,null,null);
 			}
 		}
 		private function onGetOutPutAddress(data:*):void

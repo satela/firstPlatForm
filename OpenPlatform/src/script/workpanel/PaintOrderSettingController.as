@@ -105,6 +105,7 @@ package script.workpanel
 
 			resetOrderInfo();
 			updateLblPos(Userdata.instance.shrinkState);
+			uiSkin.unitpricelbl.visible = false;
 			
 			if(PaintOrderModel.instance.selectAddress.customerId != "0")
 			{
@@ -244,7 +245,7 @@ package script.workpanel
 			total = parseFloat(total.toFixed(1));
 			total = total * copy;
 			
-			uiSkin.textTotalPrice.text =  nodiscountTotal.toFixed(1);
+			uiSkin.textTotalPrice.text =  total.toFixed(1);//nodiscountTotal.toFixed(1);
 			uiSkin.textDiscount.text = discountTotal.toFixed(1);
 			
 			uiSkin.textPayPrice.text =  total.toFixed(1);
@@ -373,7 +374,8 @@ package script.workpanel
 				Userdata.instance.companyShort = result.data.shortName;
 				Userdata.instance.founderPhone = result.data.founderMobileNumber;
 				Userdata.instance.isVipCompany = result.vip == "1";
-				
+				Userdata.instance.hubOrgCode = result.data.hubOrgCode;
+
 				
 			}
 			
@@ -399,7 +401,8 @@ package script.workpanel
 						Userdata.instance.company = result.data.name;
 						Userdata.instance.companyShort = result.data.shortName;
 						Userdata.instance.founderPhone = result.data.founderMobileNumber;
-						
+						Userdata.instance.hubOrgCode = result.data.hubOrgCode;
+
 					}
 					
 					onOrderPaint();		
@@ -637,6 +640,8 @@ package script.workpanel
 					orderdata.userCode = Userdata.instance.userAccount;
 					orderdata.userOrgCode = Userdata.instance.founderPhone;
 					orderdata.customerId = PaintOrderModel.instance.selectAddress.customerId.toString();
+					if( DirectoryFileModel.instance.curSelectDir != null)
+						orderdata.outOrderNo = DirectoryFileModel.instance.curSelectDir.outOrderNo;
 					
 					//orderdata.consignee = Userdata.instance.companyShort + "#" + PaintOrderModel.instance.selectAddress.receiverName;
 					//orderdata.tel = PaintOrderModel.instance.selectAddress.phone;

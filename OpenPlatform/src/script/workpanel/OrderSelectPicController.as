@@ -17,6 +17,7 @@ package script.workpanel
 	import model.orderModel.PaintOrderModel;
 	import model.picmanagerModel.DirectoryFileModel;
 	import model.picmanagerModel.PicInfoVo;
+	import model.users.AddressVo;
 	import model.users.CustomVo;
 	
 	import script.ViewManager;
@@ -149,7 +150,15 @@ package script.workpanel
 				}
 				
 				if(PaintOrderModel.instance.orderType == OrderConstant.PAINTING)
-					EventCenter.instance.event(EventCenter.SHOW_CONTENT_PANEL,[SetMaterialPanelUI,0]);
+				{
+					if(DirectoryFileModel.instance.curSelectDir != null)
+						var add:AddressVo = Userdata.instance.getAddrById(DirectoryFileModel.instance.curSelectDir.expressId);
+					if(add == null || add.id == PaintOrderModel.instance.selectAddress.id)
+						EventCenter.instance.event(EventCenter.SHOW_CONTENT_PANEL,[SetMaterialPanelUI,0]);
+					else if(add != null)
+						EventCenter.instance.event(EventCenter.SHOW_CONTENT_PANEL,[OrderTypePanelUI,0,curCustomer]);
+					
+				}
 				else
 					EventCenter.instance.event(EventCenter.SHOW_CONTENT_PANEL,[LailiaoOrderPanelUI,0]);
 
@@ -179,7 +188,8 @@ package script.workpanel
 			//uiSkin.btnSureCreate.on(Event.CLICK,this,onSureCreeate);
 			EventCenter.instance.on(EventCenter.SELECT_FOLDER,this,onSelectChildFolder);
 			EventCenter.instance.on(EventCenter.UPDATE_FILE_LIST,this,getFileList);
-			
+			EventCenter.instance.on(EventCenter.UPLOAD_FILE_SUCESS,this,uploadFileSucess);
+
 			EventCenter.instance.on(EventCenter.SELECT_PIC_ORDER,this,seletPicToOrder);
 			EventCenter.instance.on(EventCenter.BROWER_WINDOW_RESIZE,this,onResizeBrower);
 			
@@ -204,6 +214,7 @@ package script.workpanel
 			uiSkin.picList.on(Event.MOUSE_OVER,this,onMouseDwons);
 			uiSkin.picList.on(Event.MOUSE_OUT,this,onMouseUpHandler);
 			uiSkin.tifAi.on(Event.CLICK,this,onSetTifAi);
+			//uiSkin.tifAi.visible = false;
 
 			DirectoryFileModel.instance.haselectPic = {};
 			uiSkin.searchInput.on(Event.INPUT,this,onSearchInput);
@@ -265,11 +276,14 @@ package script.workpanel
 			}
 			for each(var picvo in DirectoryFileModel.instance.haselectPic)
 			{
-				var xdif:Number = Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicWidth - picvo.picPhysicWidth)/DirectoryFileModel.instance.curOperateFile.picPhysicWidth;
-				var ydif:Number = Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicHeight - picvo.picPhysicHeight)/DirectoryFileModel.instance.curOperateFile.picPhysicHeight;
-				
-				if(xdif < 0.01 && ydif < 0.01)
-					originFiles.push(picvo);
+				if((picvo.colorspace as String).toUpperCase() != "GRAY")
+				{
+					var xdif:Number = Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicWidth - picvo.picPhysicWidth)/DirectoryFileModel.instance.curOperateFile.picPhysicWidth;
+					var ydif:Number = Math.abs(DirectoryFileModel.instance.curOperateFile.picPhysicHeight - picvo.picPhysicHeight)/DirectoryFileModel.instance.curOperateFile.picPhysicHeight;
+					
+					if(xdif < 0.01 && ydif < 0.01)
+						originFiles.push(picvo);
+				}
 			}
 			paramData.originfiles = originFiles;
 			
@@ -412,6 +426,9 @@ package script.workpanel
 		}
 		private function onGetLeftCapacitBack(data:Object):void
 		{
+			if(this.destroyed)
+				return;
+			
 			var result:Object = JSON.parse(data as String);
 			if(uiSkin == null || uiSkin.destroyed)
 				return;
@@ -591,30 +608,111 @@ package script.workpanel
 			Browser.document.body.appendChild(file);//添加到舞台
 			file.onchange = function(e):void
 			{			
+				if(file == null)
+					return;
+				
 				fileListData = [];
+				var textFile:Object = null;
 				for(var i:int=0;i < file.files.length;i++)
 				{
-					if(file.files[i].type == "image/jpg" || file.files[i].type == "image/jpeg" || file.files[i].type == "image/tif" || file.files[i].type == "image/tiff" || "image/png")
+					var tempName:Array = file.files[i].name.split(".");
+					var endfix:String = tempName[tempName.length - 1];
+					
+					if(file.files[i].type == "image/jpg" || file.files[i].type == "image/jpeg" || file.files[i].type == "image/tif" || file.files[i].type == "image/tiff" || file.files[i].type == "image/png")
 					{
 						if(!UtilTool.isValidString(file.files[i].name))
 						{
 							ViewManager.showAlert("图片文件名不能包含特殊字符及表情，请修改后重新上传");
 							return;
 						}
-						
 						file.files[i].progress = 0;
 						fileListData.push(file.files[i]);
 					}
+					else if(endfix != null && endfix.toLocaleLowerCase() == "plt")
+					{
+						file.files[i].progress = 0;
+						fileListData.push(file.files[i]);
+					}
+					else if(file.files[i].type == "text/plain")
+					{
+						textFile = file.files[i];
+					}
+
 					
 				}
-				WaitingRespond.instance.showWaitingView(1000);
-				ViewManager.instance.openView(ViewManager.VIEW_MYPICPANEL,false,fileListData);
+				if(textFile != null)
+					readInfoText(textFile);
+				else
+				{
+					WaitingRespond.instance.showWaitingView(1000);
+					ViewManager.instance.openView(ViewManager.VIEW_MYPICPANEL,false,fileListData);
+				}
 			};
 			
 			Browser.window.uploadHandle = this;							
-			
+
 		}
 		
+		private function readInfoText(file:*):void
+		{
+			//const file = e.target.files[0]
+			const reader = new Browser.window.FileReader();
+			
+			reader.onload = function (event) {
+				var text:String = event.target.result;
+				var filename:String = (file.name as String).split(".")[0];
+				var infos:Array = [filename,text];
+				
+				createFolder(infos);
+				
+			}
+			reader.readAsText(file, 'utf8');
+			
+			
+		}
+		private function createFolder(folderInfo:Array):void
+		{
+			if(folderInfo != null && folderInfo.length > 0)
+			{
+				if(folderInfo[0] != "")
+				{
+					var params:Object = {"dirId": DirectoryFileModel.instance.curSelectDir.dpath,"dirName":folderInfo[0]};
+					params.outOrderNo = folderInfo[0];
+					params.consigneeInfo = folderInfo[1] != null?folderInfo[1]:"";
+					
+					HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.createDirectory,this,onCreateDirSucess,JSON.stringify(params),"post");
+				}
+				else
+				{
+					ViewManager.showAlert("文件夹名字不能为空，请检查配置文件");
+				}
+			}
+		}
+		
+		private function onCreateDirSucess(data:*):void
+		{
+			if(this.destroyed)
+				return;
+			
+			var result:Object = JSON.parse(data as String);
+			if(result.code == "0")
+			{
+				var picinfo:PicInfoVo = new PicInfoVo(result.data,0);
+				onSelectChildFolder(picinfo);
+				
+				if(result.data.expressId != null && result.data.expressId.toString() != "0")
+				{
+					result.data.id = result.data.expressId;
+					
+					Userdata.instance.addNewAddress(result.data);
+				}
+				if(fileListData != null && fileListData.length > 0)
+				{
+					WaitingRespond.instance.showWaitingView(1000);
+					ViewManager.instance.openView(ViewManager.VIEW_MYPICPANEL,false,fileListData);
+				}
+			}
+		}
 		private function dragFileToUpload():void
 		{
 			fileListData = [];
@@ -715,7 +813,7 @@ package script.workpanel
 			
 			if(UtilTool.checkFileIsImg(fvo) && fvo.picPhysicWidth != 0)
 			{
-				var hasfic:Boolean = DirectoryFileModel.instance.haselectPic.hasOwnProperty(fvo.fid)
+				var hasfic:Boolean = DirectoryFileModel.instance.haselectPic.hasOwnProperty(fvo.fid);
 				if( hasfic)
 				{
 					delete DirectoryFileModel.instance.haselectPic[fvo.fid];
@@ -846,6 +944,34 @@ package script.workpanel
 			}
 			DirectoryFileModel.instance.selectFolders = [];
 			updateSelectFolderNum();
+			
+			if(DirectoryFileModel.instance.hasUnDealPic())
+			{
+				//Laya.timer.loop(2000,this,refreshFileList);
+			}
+			else
+			{
+				Laya.timer.clear(this,refreshFileList);
+				
+			}
+			
+			
+		}
+		
+		private function uploadFileSucess():void
+		{
+			autoFreshTime = 0;
+			getFileList();
+			Laya.timer.loop(2000,this,refreshFileList);
+						
+		}
+		
+		private function refreshFileList():void
+		{
+			if(autoFreshTime > 10)
+				Laya.timer.clear(this,refreshFileList);
+			autoFreshTime++;
+			getFileList();
 		}
 		private function onBackToMain():void
 		{
@@ -905,6 +1031,7 @@ package script.workpanel
 			//EventCenter.instance.off(EventCenter.UPLOAD_FILE_SUCESS,this,uploadFileSucess);
 			EventCenter.instance.off(EventCenter.SELECT_CUSTOMER,this,onSelectCustomer);
 
+			Laya.timer.clear(this,refreshFileList);
 
 			EventCenter.instance.off(EventCenter.STOP_SELECT_RELATE_PIC,this,stopSelectRelate);
 			Browser.document.body.removeChild(file);//添加到舞台
@@ -1057,7 +1184,7 @@ package script.workpanel
 			var fileId:Array = [];
 			for each(var file:PicInfoVo in DirectoryFileModel.instance.haselectPic)
 			{
-				if(file.picClass.toUpperCase() == "TIF" || file.picClass.toUpperCase() == "TIFF")
+				if(file.picClass.toUpperCase() == "TIF" || file.picClass.toUpperCase() == "TIFF" || file.picClass.toUpperCase() == "PNG" || file.picClass.toUpperCase() == "JPG" || file.picClass.toUpperCase() == "JPEG")
 				{
 					if(!file.hasTifAi)
 						fileId.push(file.fid);
@@ -1066,14 +1193,15 @@ package script.workpanel
 			}
 			if(fileId.length <= 0)
 			{
-				ViewManager.showAlert("未选择tif文件或者tif文件已处理");
+				ViewManager.showAlert("未选择文件或者文件已处理,只能处理JPG/JPEG/TIF/PNG格式的图片。");
 				return;
 			}
-			var post:Object = {"fileId":fileId[0]};
+			var post:Object = {"fileIdList":fileId};
 			
 			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.tifAiSetting ,this,onTifAiBack,JSON.stringify(post),"post");
 			
 		}
+		
 		
 		private function onTifAiBack(data:*):void
 		{
@@ -1084,7 +1212,7 @@ package script.workpanel
 			//if(result.status == 0)
 			if(result.code == "0")
 			{
-				ViewManager.showAlert("请求处理成功，请等待AI处理完成");
+				ViewManager.showAlert("请求处理成功，请等待AI处理完成，预计10分钟后处理完成。");
 			}
 		}
 		

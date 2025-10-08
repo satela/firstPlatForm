@@ -599,37 +599,59 @@
 				cell.font = { bold: true }; // 设置字体为加粗
 			});
 	
-			/*for(var i=2;i <= worksheet.rowCount;i++)
+			for(var i=2;i <= worksheet.rowCount;i++)
 			{
-				const imageSize = { width: parseFloat(excelData[i-2].picWidth), height: parseFloat(excelData[i-2].picHeight) };
+				/*const imageSize = { width: parseFloat(excelData[i-2].picWidth), height: parseFloat(excelData[i-2].picHeight) };
 
 				if(120*(imageSize.height/imageSize.width) < 25)
 					worksheet.getRow(i).height = 25;
 				else
-					worksheet.getRow(i).height = 120*(imageSize.height/imageSize.width);
-			
-			}*/
+					worksheet.getRow(i).height = 120*(imageSize.height/imageSize.width);*/
+				worksheet.getRow(i).height = 120;
+			}
 			
 			worksheet.columns[worksheet.columns.length - 1].width = 20;
+			const pixelsToEMU = (pixels) => pixels * 9525;
 			
-			/*for(var i=0;i < excelData.length;i++)
+			for(var i=0;i < excelData.length;i++)
 			{
-				const signImage = workbook.addImage({
-				base64: excelData[i].imgBase64,
-				extension: "jpg",
-				//width:50,
-				//height:50
-			  });
-			  
-			  
-  
+				if(excelData[i].imgBase64 != "")
+				{
+						const signImage = workbook.addImage({
+						base64: excelData[i].imgBase64,
+						extension: "jpg",				
+						//height:50
+					  });
+					  
+					  var picwidth;
+					  var picheight;
+					  if(parseFloat(excelData[i].picWidth) > parseFloat(excelData[i].picHeight))
+					  {
+						picwidth = 160;
+						picheight = 160*parseFloat(excelData[i].picHeight)/parseFloat(excelData[i].picWidth);
+					  }
+					  else
+					  {
+						picheight = 160;
+						picwidth = 160*parseFloat(excelData[i].picWidth)/parseFloat(excelData[i].picHeight);
+					  }
+					 worksheet.addImage(signImage, {
+						tl: { col: 18, row: i+1,colOff:0,rowOff:0},   //设置图片放置的单元格位置
+						ext: { width: picwidth, height: picheight }, 
+						editAs: 'oneCell'
+						});
+					}
+			
+
 			  // 这里是设置图片位置
-			  worksheet.addImage(signImage, 'S'+(i+2) +':S'+ (i+2), {
+			  /*worksheet.addImage(signImage, 'S'+(i+2) +':S'+ (i+2), {
 				editAs: 'oneCell', // 设置图片为单个单元格大小				
-	
-			});
+				});*/
 					
-			}*/
+			}
+			
+	
+
 			
 			worksheet.eachRow((row) => {
 			row.eachCell((cell) => {
@@ -881,10 +903,10 @@
 	<script type="text/javascript" src="videoTool/videoTool.js?randomId=127"></script>
 
 	<script type="text/javascript" src="excelUtil/xlsx.core.min.js?randomId=125"></script>
-	<script type="text/javascript" src="excelUtil/exceljs.js?randomId=125"></script>
+	<script type="text/javascript" src="excelUtil/exceljs.min.js?randomId=125"></script>
 
 	<script type="text/javascript" src="videoTool/video.min.js"></script>
-	<script type="text/javascript" src="webglout/u3dWeb.js?randomId=128"></script>
+	<script type="text/javascript" src="webglout/u3dWeb.js?randomId=129"></script>
 	<script type="text/javascript" src="paintWeb/u3dPaintWeb.js?randomId=126"></script>
 	
 

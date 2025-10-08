@@ -90,7 +90,7 @@
                             "x":45,
                             "type":"List",
                             "searchKey":"List,packageList",
-                            "props":{"var":"packageList","vScrollBarSkin":"uiCommonUpdate/vscroll.png","top":50,"right":30,"left":30,"bottom":20},
+                            "props":{"var":"packageList","vScrollBarSkin":"uiCommonUpdate/vscroll.png","top":50,"spaceY":5,"right":30,"left":30,"bottom":20},
                             "nodeParent":6,
                             "label":"packageList",
                             "isDirectory":false,

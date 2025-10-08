@@ -2,11 +2,11 @@
     "x":0,
     "type":"View",
     "selectedBox":6,
-    "selecteID":29,
+    "selecteID":33,
     "searchKey":"View",
     "props":{"width":1920,"sceneColor":"#ffffff","height":1080},
     "nodeParent":-1,
-    "maxID":33,
+    "maxID":34,
     "label":"View",
     "isOpen":true,
     "isDirectory":true,
@@ -84,6 +84,20 @@
                             "child":[
                                 ],
                             "$HIDDEN":false
+                        },
+                        {
+                            "x":45,
+                            "type":"RadioGroup",
+                            "searchKey":"RadioGroup,cutTypeRadio",
+                            "props":{"y":90,"x":42,"var":"cutTypeRadio","skin":"uiCommonUpdate/bigRdio.png","labels":"等份裁切,材料裁切","labelSize":24,"labelFont":"SimHei"},
+                            "nodeParent":6,
+                            "label":"cutTypeRadio",
+                            "isDirectory":false,
+                            "isAniNode":true,
+                            "hasChild":false,
+                            "compId":33,
+                            "child":[
+                                ]
                         },
                         {
                             "x":45,

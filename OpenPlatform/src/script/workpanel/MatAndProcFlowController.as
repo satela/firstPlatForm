@@ -530,6 +530,14 @@ package script.workpanel
 					{
 						matProc.mirrorImage = -1;
 					}
+					else if(matitem.procName.indexOf("反面相同") >= 0)
+					{
+						matProc.backImageUrl = HttpRequestUtil.biggerPicUrl + picorderItem.ordervo.picinfo.fid + picorderItem.ordervo.picinfo.tailFix;
+					}
+					else if(matitem.procName.indexOf("反面不同") >= 0)
+					{
+						matProc.backImageUrl = HttpRequestUtil.biggerPicUrl + picorderItem.ordervo.picinfo.backFid + picorderItem.ordervo.picinfo.tailFix;
+					}
 				}
 				
 

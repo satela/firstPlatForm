@@ -49,6 +49,9 @@ package script.order
 		private var horiCutLen:Number = 120;
 		private var vertCutLen:Number = 120;
 		
+		
+		
+		
 		public function ImageCutItem()
 		{
 			linelist = new Vector.<Sprite>();
@@ -95,6 +98,7 @@ package script.order
 			vertCutWidthRdo.on(Event.CHANGE,this,onChangeVertCutLength);
 
 		}
+		
 		
 		public function setData(data:*):void
 		{
@@ -177,11 +181,27 @@ package script.order
 			
 			this.borderimg.visible = border > 0;
 				
-			this.horiCutWidthRdo.labels = cutdata.cutLength.join(",");
-			this.vertCutWidthRdo.labels = cutdata.cutLength.join(",");
+			//this.horiCutWidthRdo.labels = cutdata.cutLength.join(",");
+			//this.vertCutWidthRdo.labels = cutdata.cutLength.join(",");
+			
+			if(cutdata.avgCutOrMatCut == 0)
+			{
+				this.horiCutWidthRdo.labels = cutdata.cutLength.join(",");
+				this.vertCutWidthRdo.labels = cutdata.cutLength.join(",");
+			}
+			else
+			{
+				this.horiCutWidthRdo.labels = OrderConstant.matCutLength.join(",");
+				this.vertCutWidthRdo.labels = OrderConstant.matCutLength.join(",");
+			}
+			
 			
 			this.horiCutWidthRdo.selectedIndex = 0;
-			this.horiCutLen = cutdata.cutLength[0];
+			if(cutdata.avgCutOrMatCut == 0)
+				this.horiCutLen = cutdata.cutLength[0];
+			else
+				this.horiCutLen = OrderConstant.matCutLength[0];
+
 			
 			this.horiRdoBox.visible = (cutdata.orderitemvo.cutDirect == OrderConstant.CUT_WIDTH_ONLY || cutdata.orderitemvo.cutDirect == OrderConstant.CUT_TWO_SIDE);
 			this.vertRdoBox.visible = (cutdata.orderitemvo.cutDirect == OrderConstant.CUT_HEIGHT_ONLY || cutdata.orderitemvo.cutDirect == OrderConstant.CUT_TWO_SIDE);
@@ -190,7 +210,15 @@ package script.order
 				this.vertCutWidthRdo.selectedIndex = 1;
 			else
 				this.vertCutWidthRdo.selectedIndex = 0;
-			this.vertCutLen = cutdata.cutLength[this.vertCutWidthRdo.selectedIndex];
+			if(cutdata.avgCutOrMatCut == 0)
+				this.vertCutLen = cutdata.cutLength[this.vertCutWidthRdo.selectedIndex];
+			else
+			{
+				this.vertCutWidthRdo.selectedIndex = 0;
+				this.vertCutLen = OrderConstant.matCutLength[0];
+				
+			}
+
 
 
 			if(finalwidth > finalheight)
@@ -407,13 +435,29 @@ package script.order
 			if((cuttype == 0 || cuttype == 2) && changeDirect == 0)
 			{
 				var leasCutNum:int = Math.ceil((cutdata.finalWidth + cutdata.border)/horiCutLen);
-				if(cutdata.orderitemvo.vCutnum > leasCutNum || cuttype != 2)
+				if(cutdata.orderitemvo.vCutnum > leasCutNum || cuttype != 2 )
 				{
-				 	cutlen = (cutdata.finalWidth + cutdata.border)/cutdata.orderitemvo.vCutnum;			
-					cutlen = parseFloat(cutlen.toFixed(2));
 					cutdata.orderitemvo.vEachCutLength = [];
-					for(var j:int=0;j < cutdata.orderitemvo.vCutnum;j++)
-						cutdata.orderitemvo.vEachCutLength.push(cutlen);
+
+					if(cutdata.orderitemvo.vCutnum == leasCutNum && cutdata.avgCutOrMatCut == 1)
+					{
+						for(var j:int=0;j < cutdata.orderitemvo.vCutnum;j++)
+						{
+							if(j < cutdata.orderitemvo.vCutnum - 1)
+								cutdata.orderitemvo.vEachCutLength.push(horiCutLen);
+							else
+								cutdata.orderitemvo.vEachCutLength.push(cutdata.finalWidth + cutdata.border - horiCutLen * (cutdata.orderitemvo.vCutnum - 1));
+							
+							
+						}
+					}
+					else
+					{
+					 	cutlen = (cutdata.finalWidth + cutdata.border)/cutdata.orderitemvo.vCutnum;			
+						cutlen = parseFloat(cutlen.toFixed(2));
+						for(var j:int=0;j < cutdata.orderitemvo.vCutnum;j++)
+							cutdata.orderitemvo.vEachCutLength.push(cutlen);
+					}
 				}
 				else
 				{
@@ -425,8 +469,7 @@ package script.order
 							cutdata.orderitemvo.vEachCutLength.push(horiCutLen);
 						else
 							cutdata.orderitemvo.vEachCutLength.push(cutdata.finalWidth + cutdata.border - horiCutLen * (cutdata.orderitemvo.vCutnum - 1));
-						
-						
+												
 					}
 					
 					
@@ -439,13 +482,26 @@ package script.order
 
 				if(cutdata.orderitemvo.hCutnum > leasCutNum  || cuttype != 2)
 				{
-					cutlen = (cutdata.finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;
-					
-					
-					cutlen = parseFloat(cutlen.toFixed(2));
 					cutdata.orderitemvo.hEachCutLength = [];
-					for(var j:int=0;j < cutdata.orderitemvo.hCutnum;j++)
-						cutdata.orderitemvo.hEachCutLength.push(cutlen);
+
+					if(cutdata.orderitemvo.hCutnum == leasCutNum && cutdata.avgCutOrMatCut == 1)
+					{
+						for(var j:int=0;j < cutdata.orderitemvo.hCutnum;j++)
+						{
+							if(j < cutdata.orderitemvo.hCutnum - 1)
+								cutdata.orderitemvo.hEachCutLength.push(vertCutLen);
+							else
+								cutdata.orderitemvo.hEachCutLength.push(cutdata.finalHeight + cutdata.border - vertCutLen * (cutdata.orderitemvo.hCutnum - 1));
+							
+						}
+					}
+					else
+					{
+						cutlen = (cutdata.finalHeight + cutdata.border)/cutdata.orderitemvo.hCutnum;								
+						cutlen = parseFloat(cutlen.toFixed(2));
+						for(var j:int=0;j < cutdata.orderitemvo.hCutnum;j++)
+							cutdata.orderitemvo.hEachCutLength.push(cutlen);
+					}
 				}
 				else
 				{
@@ -515,6 +571,8 @@ package script.order
 
 			var maxwidth:Number = horiCutLen;//cutdata.maxwidth;//product.max_width - 3;
 			
+			if(cutdata.avgCutOrMatCut == 1)
+				maxwidth = OrderConstant.matCutLength[0];
 			
 			
 				leastCutNum = Math.ceil(finalwidth/maxwidth);
@@ -524,6 +582,7 @@ package script.order
 			{
 				//labes += (leastCutNum + i) + " ,";
 				horiCutNumBtnList[i].label = (leastCutNum + i) + "";
+				horiCutNumBtnList[i].selected = false;
 			}
 			
 			if(cuttype == 0 || cuttype == 2)
@@ -539,12 +598,16 @@ package script.order
 			}
 			maxwidth = vertCutLen;
 			
+			if(cutdata.avgCutOrMatCut == 1)
+				maxwidth = OrderConstant.matCutLength[0];
+			
 			leastCutNum = Math.ceil(finalheight/maxwidth);
 
 			for(var i:int=0;i < 5;i++)
 			{
 				//labes += (leastCutNum + i) + " ,";
 				vertCutNumBtnList[i].label = (leastCutNum + i) + "";
+				vertCutNumBtnList[i].selected = false;
 			}
 			
 			if(cuttype == 1 || cuttype == 2)
@@ -644,7 +707,11 @@ package script.order
 		private function onChangeHoriCutLength():void
 		{
 			
-			horiCutLen = cutdata.cutLength[horiCutWidthRdo.selectedIndex];
+			if(cutdata.avgCutOrMatCut == 0)
+				horiCutLen = cutdata.cutLength[horiCutWidthRdo.selectedIndex];
+			else
+				horiCutLen = OrderConstant.matCutLength[horiCutWidthRdo.selectedIndex];
+
 			
 			//var maxwidth:Number = horiCutLen;//cutdata.maxwidth;//product.max_width - 3;
 			
@@ -662,7 +729,7 @@ package script.order
 			cutdata.orderitemvo.vEachCutLength = [];
 			for(var j:int=0;j < cutdata.orderitemvo.vCutnum;j++)
 			{
-				if(cuttype == 2)
+				if(cuttype == 2 || cutdata.avgCutOrMatCut == 1)
 				{
 					if(j < cutdata.orderitemvo.vCutnum - 1)
 						cutdata.orderitemvo.vEachCutLength.push(horiCutLen);
@@ -708,9 +775,10 @@ package script.order
 		
 		private function onChangeVertCutLength():void
 		{
-			
-			vertCutLen = cutdata.cutLength[vertCutWidthRdo.selectedIndex];
-			
+			if(cutdata.avgCutOrMatCut == 0)
+				vertCutLen = cutdata.cutLength[vertCutWidthRdo.selectedIndex];			
+			else
+				vertCutLen = OrderConstant.matCutLength[horiCutWidthRdo.selectedIndex];
 			//var maxwidth:Number = horiCutLen;//cutdata.maxwidth;//product.max_width - 3;
 			
 			var finalheight:Number = cutdata.finalHeight+ cutdata.border;
@@ -727,7 +795,7 @@ package script.order
 			cutdata.orderitemvo.hEachCutLength = [];
 			for(var j:int=0;j < cutdata.orderitemvo.hCutnum;j++)
 			{
-				if(cuttype == 2)
+				if(cuttype == 2 || cutdata.avgCutOrMatCut == 1)
 				{
 					if(j < cutdata.orderitemvo.hCutnum - 1)
 						cutdata.orderitemvo.hEachCutLength.push(vertCutLen);

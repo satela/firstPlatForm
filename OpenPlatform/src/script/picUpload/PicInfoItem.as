@@ -12,6 +12,7 @@ package script.picUpload
 	import model.Userdata;
 	import model.picmanagerModel.DirectoryFileModel;
 	import model.picmanagerModel.PicInfoVo;
+	import model.users.AddressVo;
 	
 	import org.osmf.net.StreamingURLResource;
 	
@@ -91,7 +92,10 @@ package script.picUpload
 			this.aiBtn.visible = false;
 			this.aiBtn.on(Event.CLICK,this,onShowCbcEffect);
 
-			if(picInfo.picType == 0 || !UtilTool.checkFileIsImg(picInfo))
+			this.onlineInfoBox.visible = false;
+			this.updateAddrBtn.on(Event.CLICK,this,onUpdateAddress);
+
+			if((picInfo.picType == 0 || !UtilTool.checkFileIsImg(picInfo)) && picInfo.picClass.toLocaleLowerCase() != "plt")
 			{
 				this.img.skin = "upload1/fold.png";
 				this.filename.text = picInfo.directName;
@@ -109,6 +113,42 @@ package script.picUpload
 				this.img.y = 133;
 				
 				this.countdown.visible = false;
+				this.onlineInfoBox.visible = true;
+				if(picInfo.expressId != null)
+				{
+					var add:AddressVo = Userdata.instance.getAddrById(picInfo.expressId);
+					if(add != null)
+					{
+						this.relatedAddr.text = "关联地址:" + add.addressDetail;
+					}
+					else
+						this.relatedAddr.text = "关联地址:未关联";
+					this.outNo.text = picInfo.outOrderNo;
+
+				}
+
+				
+			}
+			else if(picInfo.picClass.toLocaleLowerCase() == "plt")
+			{
+				this.img.skin = "bigImg/face.png";
+				this.filename.text = picInfo.directName;
+				this.fileinfo.visible = false;
+				
+				this.aiBtn.visible = false;
+				
+				this.img.width = 180;
+				this.img.height = 180;
+				
+				this.selYixingBtn.visible = false;
+				this.selBackBtn.visible = false;
+				this.selpart.visible = false;
+				
+				this.img.y = 133;
+				
+				this.countdown.visible = false;
+				
+					
 				
 			}
 			else
@@ -431,7 +471,7 @@ package script.picUpload
 			// TODO Auto Generated method stub
 			this.btndelete.visible = true;
 			this.frame.visible = true;
-			if(this.picInfo.picType == 1)
+			if(this.picInfo.picType == 1 && picInfo.picClass.toLocaleLowerCase() != "plt")
 			{
 				this.aiBtn.y = -20;
 				this.aiBtn.visible = true;
@@ -560,7 +600,7 @@ package script.picUpload
 			//if(DirectoryFileModel.instance.curOperateFile != null)
 			//	return;
 			
-			if(this.picInfo.yixingFid == "0")
+			//if(this.picInfo.yixingFid == "0")
 			{
 				DirectoryFileModel.instance.curOperateFile = this.picInfo;
 				DirectoryFileModel.instance.curOperateSelType = 0;
@@ -573,17 +613,13 @@ package script.picUpload
 				
 				//this.sel.visible = true;
 			}
-			else
-			{
-				//this.picInfo.yixingFid = "";
-				this.yixingimg.visible = false;
-				
-				//var params:String = "fid=" + picInfo.fid + "&fmaskid=0";
-				var params:Object = {"fileId":picInfo.fid,"targetId": "0"};	
-
-				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.setYixingRelated,this,onSetYixingBack,JSON.stringify(params),"post");
-
-			}
+//			else
+//			{
+//				this.yixingimg.visible = false;				
+//				var params:Object = {"fileId":picInfo.fid,"targetId": "0"};	
+//				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.setYixingRelated,this,onSetYixingBack,JSON.stringify(params),"post");
+//
+//			}
 			e.stopPropagation();
 		}
 		private function onSelectBackImg(e:Event):void
@@ -591,7 +627,7 @@ package script.picUpload
 			//if(DirectoryFileModel.instance.curOperateFile != null)
 			//	return;
 			
-			if(this.picInfo.backFid == "0")
+			//if(this.picInfo.backFid == "0")
 			{
 				DirectoryFileModel.instance.curOperateFile = this.picInfo;
 				DirectoryFileModel.instance.curOperateSelType = 1;
@@ -604,15 +640,14 @@ package script.picUpload
 //				
 				//this.sel.visible = true;
 			}
-			else
-			{
-				//this.picInfo.yixingFid = "";
-				this.backimg.visible = false;
-				
-				var params:Object = {"fileId":picInfo.fid,"targetId": "0"};	
-				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.setFanmianRelated,this,onSetFanmianBack,JSON.stringify(params),"post");
-				
-			}
+//			else
+//			{
+//				this.backimg.visible = false;
+//				
+//				var params:Object = {"fileId":picInfo.fid,"targetId": "0"};	
+//				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.setFanmianRelated,this,onSetFanmianBack,JSON.stringify(params),"post");
+//				
+//			}
 			e.stopPropagation();
 		}
 		
@@ -621,7 +656,7 @@ package script.picUpload
 			//if(DirectoryFileModel.instance.curOperateFile != null)
 			//	return;
 			
-			if(this.picInfo.partWhiteFid == "0")
+			//if(this.picInfo.partWhiteFid == "0")
 			{
 				DirectoryFileModel.instance.curOperateFile = this.picInfo;
 				DirectoryFileModel.instance.curOperateSelType = 2;
@@ -634,15 +669,14 @@ package script.picUpload
 				this.sel.selected = true;
 				//this.sel.visible = true;
 			}
-			else
-			{
-				//this.picInfo.yixingFid = "";
-				this.partImg.visible = false;
-				
-				var params:Object = {"fileId":picInfo.fid,"targetId": "0"};	
-				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.setPartWhiteRelated,this,onSetPartWhiteBack,JSON.stringify(params),"post");
-				
-			}
+//			else
+//			{
+//				this.partImg.visible = false;
+//				
+//				var params:Object = {"fileId":picInfo.fid,"targetId": "0"};	
+//				HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.setPartWhiteRelated,this,onSetPartWhiteBack,JSON.stringify(params),"post");
+//				
+//			}
 			e.stopPropagation();
 		}
 		
@@ -687,6 +721,14 @@ package script.picUpload
 			}
 		}
 		
+		private function onUpdateAddress():void
+		{
+			var addvo:AddressVo = Userdata.instance.getAddrById(picInfo.expressId);
+			
+			ViewManager.instance.openView(ViewManager.VIEW_ADD_NEW_ADDRESS,false,{"address":addvo,url:HttpRequestUtil.updateDirectory,"outOrderNo":picInfo.outOrderNo,"dirId":picInfo.directId});
+		}
+		
+		
 		private function getPixelInfo(pixel:Object):void
 		{
 			var imgdata = pixel;
@@ -698,7 +740,7 @@ package script.picUpload
 			{
 				EventCenter.instance.event(EventCenter.SELECT_FOLDER,picInfo);
 			}
-			else
+			else if(this.picInfo.picClass.toLocaleLowerCase() != "plt")
 			{
 				
 				ViewManager.instance.openView(ViewManager.VIEW_PICTURE_CHECK,false,this.picInfo);

@@ -343,7 +343,8 @@ package script.usercenter
 				
 				dateInput.style.top = (pt.y - 121)*scaleNum + "px";
 				dateInput.style.left = (pt.x + 65)*scaleNum +  "px";
-				
+				dateInput.style.borderWidth = scaleNum*2;
+
 				dateInput2.style.top = (pt.y - 121)*scaleNum + "px";
 				dateInput2.style.left = (pt.x + 330)*scaleNum +  "px";
 				
@@ -351,7 +352,8 @@ package script.usercenter
 				 
 				 dateInputCharge.style.width = scaleNum * 330;///Browser.pixelRatio;
 				 dateInputCharge.style.height = scaleNum * 44;///Browser.pixelRatio;
-				 
+				 dateInputCharge.style.borderWidth = scaleNum*2;
+
 				 dateInputCharge.style.fontSize = 24*scaleNum;
 				 dateInputCharge.style.fontSize = 24*scaleNum;
 				 

@@ -20,6 +20,9 @@ package model.users
 		
 		public var promotion_desc:String= "";//代课充值活动信息
 		
+		public var pricePolicy:int;//1 叠加底价 2 固定底价
+		public var discountPolicy:int; //1 毛利率打折  2 总价打折
+		
 		public function FactoryInfoVo(fvo:Object)
 		{
 			for(var key in fvo)

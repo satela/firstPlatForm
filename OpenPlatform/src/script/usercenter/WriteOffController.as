@@ -513,6 +513,8 @@ package script.usercenter
 			{
 				total += price;
 			}
+			total = parseFloat(total.toFixed(2));
+			
 			if(total == 0)
 			{
 				ViewManager.showAlert("未选择销账订单");

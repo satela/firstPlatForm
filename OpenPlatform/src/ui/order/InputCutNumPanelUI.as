@@ -8,6 +8,7 @@ package ui.order {
 
 	public class InputCutNumPanelUI extends View {
 		public var mainpanel:Panel;
+		public var cutTypeRadio:RadioGroup;
 		public var productlist:List;
 		public var maxtips:Label;
 		public var okbtn:Sprite;

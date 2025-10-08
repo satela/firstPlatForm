@@ -1,8 +1,8 @@
 {
     "x":0,
     "type":"View",
-    "selectedBox":2,
-    "selecteID":3,
+    "selectedBox":4,
+    "selecteID":27,
     "searchKey":"View",
     "props":{"width":1920,"sceneColor":"#ffffff","height":1080},
     "nodeParent":-1,
@@ -300,7 +300,7 @@
                             "x":45,
                             "type":"RadioGroup",
                             "searchKey":"RadioGroup,paytype",
-                            "props":{"y":304,"x":217,"width":184,"var":"paytype","space":5,"skin":"uiCommonUpdate/checksel.png","labels":"支付宝,账户余额,代充余额","labelSize":18,"labelFont":"SimHei","labelColors":"#262b2e,#262b2e,#262b2e","height":21},
+                            "props":{"y":304,"x":217,"width":184,"var":"paytype","space":5,"skin":"uiCommonUpdate/checksel.png","labels":"支付宝,微信,账户余额,代充余额","labelSize":18,"labelFont":"SimHei","labelColors":"#262b2e,#262b2e,#262b2e","height":21},
                             "nodeParent":4,
                             "label":"paytype",
                             "isDirectory":false,
@@ -380,7 +380,7 @@
                             "child":[
                                 ]
                         }],
-                    "$LOCKED":true,
+                    "$LOCKED":false,
                     "$HIDDEN":false
                 }],
             "$LOCKED":false,

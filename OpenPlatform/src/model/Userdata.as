@@ -84,7 +84,8 @@ package model
 		public var defaultManufactureSelected = true;
 		public var orderBasePrice:Number = 2;
 		public var paymentQrCode:String = "";//二维码收款图片
-		
+		public var hubOrgCode:String;
+
 		public static function get instance():Userdata
 		{
 			if(_instance == null)
@@ -185,6 +186,18 @@ package model
 					break;
 				}
 			}
+		}
+		
+		public function getAddrById(id:String):AddressVo
+		{
+			for(var i:int=0;i < addressList.length;i++)
+			{
+				if(addressList[i].id == id)
+				{
+					return addressList[i];
+				}
+			}
+			return null;
 		}
 		
 		public function getDefaultAddress():AddressVo

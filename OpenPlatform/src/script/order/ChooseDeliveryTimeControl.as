@@ -465,7 +465,11 @@ package script.order
 					deldiscount = orderDatas[i].discount;
 					
 				}
-				ordermoney = disoucntprocessPrice * deldiscount+ materialPrice;
+				if(orderDatas[i].discountType == OrderConstant.DISCOUNT_TOTAL_PRICE)
+					ordermoney = disoucntprocessPrice * deldiscount+ materialPrice*deldiscount;
+				else
+					ordermoney = disoucntprocessPrice * deldiscount+ materialPrice;
+
 				
 				//报表数据
 				orderDatas[i].matCost =  orderDatas[i].one_mat_cost * orderDatas[i].itemNumber;
@@ -577,7 +581,7 @@ package script.order
 				break;
 			}
 			
-			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getOuputAddr + "addr_id=" + searchzoneid + "&manufacturer_type=喷印输出中心"+ "&client_code=" + Userdata.instance.clientCode,this,onGetOutPutAddress,null,null);
+			HttpRequestUtil.instance.Request(HttpRequestUtil.httpUrl + HttpRequestUtil.getOuputAddr + "addr_id=" + searchzoneid + "&manufacturer_type=喷印输出中心"+ "&client_code=" + Userdata.instance.clientCode+ "&hubOrgCode=" + Userdata.instance.hubOrgCode,this,onGetOutPutAddress,null,null);
 
 			
 
@@ -887,6 +891,8 @@ package script.order
 						PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn] = {};
 						PaintOrderModel.instance.availableDeliveryDates[orderdata.orderItemSn].deliveryDateList = [];
 						
+						
+						
 						if(orderdata != null && alldates[i].default_deliveryDate != null && alldates[i].default_deliveryDate != "")
 						{
 							orderdata.deliveryDate  = alldates[i].default_deliveryDate;
@@ -897,6 +903,9 @@ package script.order
 						
 						for(var j:int=0;j < alldates[i].deliveryDateList.length;j++)
 						{
+							if(orderdata.fixedDiscount)
+								alldates[i].deliveryDateList[j].discount = 1;
+							
 							if(alldates[i].deliveryDateList[j].urgent == false)
 							{
 								if(alldates[i].deliveryDateList[j].discount == 0)
@@ -1028,7 +1037,11 @@ package script.order
 						deldiscount = itemlist[j].discount;
 						
 					}
-					ordermoney = disoucntprocessPrice * deldiscount+ materialPrice;
+					if(orderDatas[i].discountType == OrderConstant.DISCOUNT_TOTAL_PRICE)
+						ordermoney = disoucntprocessPrice * deldiscount+ materialPrice* deldiscount;
+					else
+						ordermoney = disoucntprocessPrice * deldiscount+ materialPrice;
+
 					
 					ordermoney = parseFloat(ordermoney.toFixed(1));
 					itemlist[j].actualAmount = ordermoney.toString();
